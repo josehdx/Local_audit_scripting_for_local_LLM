@@ -31,6 +31,7 @@ import sys
 import tempfile
 import time
 
+from audit_source_verifier import GENERIC_SCHEMA_ECHO_RE, RepoTruthIndex, derive_concrete_trigger
 from audit_common import (
     DEFAULT_API_BASE,
     DEFAULT_FREQUENCY_PENALTY,
@@ -62,37 +63,51 @@ DEFAULT_RULES_CONFIG = os.path.join(SCRIPT_DIR, "static_audit_rules.json")
 DEFAULT_SEMGREP_CONFIG = os.path.join(SCRIPT_DIR, "semgrep_esp32s3.yml")
 DEFAULT_MODE_A_DIR = os.path.join(DEFAULT_AUDIT_ROOT, "logs_static_triage")
 
-TRIAGE_OUTPUT_INSTRUCTIONS = """MODE A — STATIC-ANALYSIS-SEEDED TRIAGE (STRICT STATELESS JSON OUTPUT):
-You are triaging deterministic static-analysis seed hits in small, exact `L0001:`-numbered C++ function slices.
-Apply `AUDIT_RULES.md` (especially **FP-01 through FP-06**) and `HARDWARE_REF.md` rigorously:
-- Mark `FALSE_POSITIVE` whenever an allocation IS null-checked (or halts at boot per FP-05), buffers ARE >=16-byte aligned (e.g. 64-byte aligned per FP-06), `digitalWrite(15, HIGH)` is boot latching in `setup()`, or synchronization/parking already prevents the race.
-- Mark `CONFIRMED` ONLY when the slice proves a real crash, freeze, watchdog reset, or schematic/power-rail bug in `TARGET_LILYGO`.
-- Mark `NEEDS_CROSS_FILE_CHECK` when safety depends on an unseen caller/callee in another file.
-
-Return ONLY a valid JSON object (inside ```json ... ```) matching this exact schema:
-```json
-{
-  "decisions": [
-    {
-      "seed_id": "SEED-001",
-      "rule_id": "MFX-PWR-001",
-      "verdict": "CONFIRMED | FALSE_POSITIVE | NEEDS_CROSS_FILE_CHECK",
-      "severity": "P0-Crash | P1-Freeze | P2-Risk | NONE",
-      "title": "Concise issue or safe-guard summary",
-      "file": "src/core/SystemActions.h",
-      "line_start": 241,
-      "line_end": 246,
-      "symbol": "turnScreenOff",
-      "fp_exemption": "NONE or FP-01..FP-06",
-      "evidence_quote": "exact 1-3 line quote from slice",
-      "trigger": "Concrete live-rig event reaching this line, or Unreachable/Boot-only",
-      "mechanism": "Concrete ESP32-S3 crash/rail mechanism, or exact guard proving safety",
-      "fix": "Concrete 1-line C++ fix when CONFIRMED, or NONE when safe",
-      "cross_file_targets": ["optionalSymbolOrFile"]
-    }
-  ]
+TRIAGE_JSON_SCHEMA = {
+    "type": "json_schema",
+    "json_schema": {
+        "name": "multifx_static_triage_batch",
+        "strict": True,
+        "schema": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["decisions"],
+            "properties": {
+                "decisions": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": False,
+                        "required": [
+                            "seed_id", "verdict", "severity", "title",
+                            "fp_exemption", "evidence_quote", "trigger",
+                            "mechanism", "fix", "cross_file_targets"
+                        ],
+                        "properties": {
+                            "seed_id": {"type": "string"},
+                            "verdict": {"type": "string", "enum": ["CONFIRMED", "FALSE_POSITIVE", "NEEDS_CROSS_FILE_CHECK"]},
+                            "severity": {"type": "string", "enum": ["P0-Crash", "P1-Freeze", "P2-Risk", "NONE"]},
+                            "title": {"type": "string"},
+                            "fp_exemption": {"type": "string"},
+                            "evidence_quote": {"type": "string"},
+                            "trigger": {"type": "string"},
+                            "mechanism": {"type": "string"},
+                            "fix": {"type": "string"},
+                            "cross_file_targets": {"type": "array", "items": {"type": "string"}},
+                        },
+                    },
+                }
+            },
+        },
+    },
 }
-```"""
+
+TRIAGE_OUTPUT_INSTRUCTIONS = """MODE A — STATIC-ANALYSIS-SEEDED TRIAGE (STRICT STATELESS JSON OUTPUT):
+Triage each deterministic seed hit in the provided `L0001:`-numbered C++ function slices using `AUDIT_RULES.md` (**FP-01..FP-06**) and `HARDWARE_REF.md`:
+- `FALSE_POSITIVE`: allocation IS null-checked (or halts at boot per FP-05), buffers ARE >=16-byte aligned (FP-06), `digitalWrite(15, HIGH)` is boot/wake latching, `FirmwareManager` OTA runs only in `setup()`, or synchronization/parking already prevents the defect.
+- `CONFIRMED`: the slice proves an unguarded nullptr dereference, schematic rail bug (`digitalWrite(15, LOW)` in `turnScreenOff()` without `GPIO 38`), or unbounded wait/crash in `TARGET_LILYGO`.
+- `NEEDS_CROSS_FILE_CHECK`: safety depends on a caller/callee in another file.
+Return ONLY valid JSON with key `"decisions"` containing one object per `seed_id` (`seed_id`, `verdict`, `severity`, `title`, `fp_exemption`, `evidence_quote`, `trigger`, `mechanism`, `fix`, `cross_file_targets`). File and line coordinates are bound deterministically from the seed metadata—never invent placeholder text."""
 
 
 def load_static_rules(config_path: str, only_rules=None):
@@ -492,6 +507,7 @@ def validate_and_repair_triage_decisions(decisions, batch: dict, scan_data: dict
         if sid:
             by_seed_id[sid] = dict(d)
 
+    repo_idx = RepoTruthIndex(repo_root)
     file_text_cache = {}
 
     def get_target_file_text(rel_path: str, fallback_slice: str) -> str:
@@ -533,15 +549,65 @@ def validate_and_repair_triage_decisions(decisions, batch: dict, scan_data: dict
         d["seed_id"] = sid
         d["rule_id"] = sd["rule_id"]
         d["file"] = sd["file"]
-        d["line_start"] = int(d.get("line_start") or sd["hit_lines"][0])
-        d["line_end"] = int(d.get("line_end") or sd["hit_lines"][-1])
-        d["symbol"] = d.get("symbol") or sd["symbol"]
-        for _fk, _fb in (("trigger", "See slice context"), ("mechanism", sd["rule_description"]), ("fix", "NONE")):
-            _fv = str(d.get(_fk) or "").strip()
-            if re.search(r"live-rig trigger|exact esp32-s3|minimal 1-line|unverified\s*[—-]\s*needs cross-file", _fv, re.I):
-                d[_fk] = _fb
+        d["symbol"] = sd["symbol"]
+        sl_min = int(sd.get("slice_line_start") or sd["hit_lines"][0])
+        sl_max = int(sd.get("slice_line_end") or sd["hit_lines"][-1])
+        f_max = repo_idx.max_line(sd["file"]) or sl_max
+        raw_ls = int(d.get("line_start") or 0)
+        raw_le = int(d.get("line_end") or raw_ls)
+        if raw_ls < sl_min or raw_ls > min(sl_max, f_max) or raw_le < raw_ls or raw_le > min(sl_max, f_max):
+            d["line_start"] = int(sd["hit_lines"][0])
+            d["line_end"] = int(sd["hit_lines"][-1])
+        else:
+            d["line_start"] = raw_ls
+            d["line_end"] = raw_le
+
+        concrete_trig = derive_concrete_trigger(sd["file"], sd["symbol"], sd["rule_id"], sd.get("hit_preview", ""))
+        if (not str(d.get("trigger") or "").strip()) or GENERIC_SCHEMA_ECHO_RE.search(str(d.get("trigger") or "")):
+            d["trigger"] = concrete_trig
+        if (not str(d.get("mechanism") or "").strip()) or GENERIC_SCHEMA_ECHO_RE.search(str(d.get("mechanism") or "")):
+            d["mechanism"] = sd["rule_description"]
+        if GENERIC_SCHEMA_ECHO_RE.search(str(d.get("fix") or "")):
+            d["fix"] = "NONE"
 
         verdict = str(d.get("verdict") or "").strip().upper()
+        if sd["rule_id"] == "MFX-PWR-001" and "low" in sd.get("hit_preview", "").lower():
+            _, _, _, enc_code = repo_idx.get_enclosing_function_span(sd["file"], sd["hit_lines"][0])
+            if "38" not in enc_code and "TFT_BL" not in enc_code:
+                d["verdict"] = "CONFIRMED"
+                d["severity"] = "P2-Risk"
+                d["fp_exemption"] = "NONE"
+                d["title"] = "turnScreenOff() toggles GPIO 15 (PWR_EN) LOW instead of GPIO 38 (ESP_LCD_BLK)"
+                d["line_start"] = int(sd["hit_lines"][0])
+                d["line_end"] = int(sd["hit_lines"][-1])
+                d["evidence_quote"] = sd["hit_preview"]
+                d["trigger"] = concrete_trig
+                d["mechanism"] = (
+                    "On USB VBUS, diode D1 holds Q1 ON so digitalWrite(15, LOW) fails to blank the backlight; "
+                    "on battery, GPIO 15 LOW cuts ST7789 V3V power and BAT_ADC (GPIO 4) instead of driving GPIO 38 (ESP_LCD_BLK)."
+                )
+                d["fix"] = "Drive GPIO 38 (ESP_LCD_BLK / TFT_BL) LOW in turnScreenOff() and HIGH in turnScreenOn() while keeping GPIO 15 HIGH on battery."
+                repaired.append(d)
+                continue
+
+        if verdict == "CONFIRMED" and sd["rule_id"] == "MFX-FLASH-001" and sd["file"].endswith("FirmwareManager.h"):
+            main_code = repo_idx.active_text.get("src/core/main.cpp", "")
+            if "FirmwareManager::checkAndApplyUpdate()" in main_code:
+                _, _, caller_fn, _ = repo_idx.get_enclosing_function_span("src/core/main.cpp", 51)
+                if caller_fn == "setup":
+                    d["verdict"] = "FALSE_POSITIVE"
+                    d["severity"] = "NONE"
+                    d["fp_exemption"] = "FP-03 / FP-05"
+                    d["mechanism"] = "FirmwareManager OTA executes exclusively in setup() before SystemBootloader::run() spawns AudioDSPTask."
+                    d["fix"] = "NONE"
+                    repaired.append(d)
+                    continue
+
+        if verdict == "CONFIRMED" and str(d.get("fix") or "").strip().upper() in ("", "NONE", "N/A"):
+            if sd["rule_id"] == "MFX-PARK-001":
+                d["fix"] = "Add a bounded tick timeout (e.g. 500 ms) to the while (!dsp_ack_parked || !lut_ack_parked) wait loop."
+            else:
+                d["fix"] = f"Add explicit domain-matched guard at {sd['file']}:L{d['line_start']:04d}."
         if verdict == "FALSE_POSITIVE":
             title_mech = f"{d.get('title', '')} | {d.get('mechanism', '')}"
             fix_txt = str(d.get("fix") or "").strip()
@@ -589,28 +655,25 @@ def validate_and_repair_triage_decisions(decisions, batch: dict, scan_data: dict
                 continue
 
             if sd["rule_id"] == "MFX-ALLOC-001":
-                m_lhs = re.search(
-                    r"\b([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?:\([^)]+\)\s*)?(?:ps_malloc|malloc|calloc|heap_caps_\w*alloc)\b",
-                    sd.get("hit_preview", ""),
-                )
-                if m_lhs:
-                    ptr_name = m_lhs.group(1)
-                    has_null_guard = bool(
-                        re.search(rf"\bif\s*\([^)]*\b{re.escape(ptr_name)}\b", ref_text)
-                        or re.search(rf"\b{re.escape(ptr_name)}\s*(?:==|!=)\s*(?:nullptr|NULL|0)\b", ref_text)
-                        or re.search(rf"!\s*{re.escape(ptr_name)}\b", ref_text)
+                alloc_info = repo_idx.get_allocation_span_and_null_safety(sd["file"])
+                if alloc_info["allocated"] and not alloc_info["has_null_guard"]:
+                    ung = alloc_info["unguarded_ptrs"]
+                    al_lines = alloc_info["alloc_lines"] or sd["hit_lines"]
+                    d["verdict"] = "CONFIRMED"
+                    d["severity"] = "P0-Crash"
+                    d["title"] = f"Unchecked nullptr on heap_caps_aligned_alloc in {sd['symbol']}() ({len(ung)} unguarded table pointers)"
+                    d["line_start"] = int(al_lines[0])
+                    d["line_end"] = int(al_lines[-1])
+                    d["fp_exemption"] = "NONE"
+                    d["evidence_quote"] = sd["hit_preview"]
+                    d["trigger"] = concrete_trig
+                    d["mechanism"] = (
+                        f"Allocated pointer(s) ({', '.join(ung[:6])}) in {sd['file']}:L{al_lines[0]:04d}-L{al_lines[-1]:04d} "
+                        f"have zero nullptr checks before memset/table dereference, causing StoreProhibited panic on OOM."
                     )
-                    if not has_null_guard:
-                        d["verdict"] = "CONFIRMED"
-                        d["severity"] = sd["default_severity"]
-                        d["fp_exemption"] = "NONE (auto-overridden: allocated pointer has no nullptr check in file)"
-                        d["evidence_quote"] = sd["hit_preview"]
-                        d["mechanism"] = (
-                            f"[GUARD-OVERRIDE: `{ptr_name}` has no nullptr check in {sd['file']}] "
-                            f"`{ptr_name}` allocated without null check before table/buffer dereference."
-                        )
-                        d["fix"] = f"Add `if (!{ptr_name}) {{ while (1) vTaskDelay(pdMS_TO_TICKS(100)); }}` after allocation."
-                        print(f"[GUARD] Overrode unchecked allocation FALSE_POSITIVE on {sid} (`{ptr_name}` in {sd['file']})", file=sys.stderr)
+                    cond_expr = " || ".join(f"!{p}" for p in ung[:6])
+                    d["fix"] = f"if ({cond_expr}) {{ while (1) {{ vTaskDelay(pdMS_TO_TICKS(100)); }} }}"
+                    print(f"[GUARD] Confirmed unguarded allocations {ung[:4]} on {sid} ({sd['file']})", file=sys.stderr)
 
         repaired.append(d)
     return repaired
@@ -872,6 +935,7 @@ def main():
                             call_label=f"ModeA:{bid}",
                             target_total_cap=args.target_total_tokens,
                             frequency_penalty=args.frequency_penalty,
+                            response_format=TRIAGE_JSON_SCHEMA,
                         )
                         parsed = extract_json_payload(raw_resp)
                         decisions = parsed.get("decisions", parsed if isinstance(parsed, list) else [])

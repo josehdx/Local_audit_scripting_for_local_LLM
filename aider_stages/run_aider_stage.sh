@@ -914,7 +914,7 @@ PY
 rebuild_combined_aider_report() {
   local combined="$AIDER_LOGS_DIR/full_aider_report_latest.md"
   {
-    echo "# MultiFX LilyGO T-Display-S3 Consolidated Aider Audit Report (v13 — 15 Stages)"
+    echo "# MultiFX LilyGO T-Display-S3 Consolidated Aider Audit Report (v14 — 15 Stages, Source-Verified)"
     echo ""
     echo "- **Updated:** $(date '+%Y-%m-%d %H:%M:%S')"
     echo "- **Model:** \`openai/${RESOLVED_MODEL}\` (context: ${CTX_USED})"
@@ -1031,9 +1031,9 @@ run_one_stage() {
   fi
 
   local out_latest="$AIDER_LOGS_DIR/aider_stage_${STAGE_PAD}.md"
-  local read_args=(--read "$RULES_FILE")
+  local read_args=(--read "AUDIT_RULES.md")
   if [[ -f "$HW_REF_FILE" ]]; then
-    read_args+=(--read "$HW_REF_FILE")
+    read_args+=(--read "HARDWARE_REF.md")
   fi
   local f
   for f in "${STAGE_FILES[@]}"; do
@@ -1058,8 +1058,18 @@ run_one_stage() {
 
     local aider_rc=0
     set +e
+    MASKED_MIRROR_DIR="$AIDER_LOGS_DIR/.masked_lilygo_mirror"
+    if [[ ! -d "$MASKED_MIRROR_DIR/src" ]]; then
+      python3 "$AUDIT_ROOT/audit_source_verifier.py" --repo-root "$REPO_ROOT" --create-masked-mirror "$MASKED_MIRROR_DIR" 2>/dev/null || true
+    fi
+    AIDER_WORKDIR="$REPO_ROOT"
+    AIDER_GIT_ARGS=()
+    if [[ -d "$MASKED_MIRROR_DIR/src" ]]; then
+      AIDER_WORKDIR="$MASKED_MIRROR_DIR"
+      [[ "$AIDER_HELP_TEXT" == *"--git"* ]] && AIDER_GIT_ARGS+=(--no-git)
+    fi
     (
-      cd "$REPO_ROOT"
+      cd "$AIDER_WORKDIR"
       OPENAI_TIMEOUT="$STAGE_TIMEOUT" LITELLM_REQUEST_TIMEOUT="$STAGE_TIMEOUT" \
         "$AIDER_BIN" \
         --openai-api-base "${API_BASE}/v1" \
@@ -1072,6 +1082,7 @@ run_one_stage() {
         --chat-history-file "$AIDER_LOGS_DIR/.aider.chat.history.md" \
         --input-history-file "$AIDER_LOGS_DIR/.aider.input.history" \
         --yes \
+        ${AIDER_GIT_ARGS[@]+"${AIDER_GIT_ARGS[@]}"} \
         ${AIDER_EXTRA_ARGS[@]+"${AIDER_EXTRA_ARGS[@]}"} \
         "${read_args[@]}" \
         --message-file "$prompt_file"
@@ -1092,6 +1103,7 @@ run_one_stage() {
     log_mem_marker "END Aider Stage ${STAGE_PAD} (attempt ${attempt}, aider_rc=${aider_rc}, valid_rc=${valid_rc})"
 
     if (( aider_rc == 0 && valid_rc == 0 )); then
+      python3 "$AUDIT_ROOT/audit_source_verifier.py" --repo-root "$REPO_ROOT" --filter-markdown "$out_tmp" || true
       mv "$out_tmp" "$out_latest"
       cp "$out_latest" "$out_archive"
       STAGES_SINCE_RELOAD=$((STAGES_SINCE_RELOAD + 1))

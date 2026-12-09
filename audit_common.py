@@ -23,6 +23,7 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 
 # ------------------------------------------------------------------------------
@@ -154,7 +155,7 @@ def iter_target_lilygo_files(repo_root: str, explicit_files=None):
 def _eval_branch_active(kind: str, expr: str) -> bool:
     """Conservatively disables #if 0 and TARGET_BANANA branches while keeping TARGET_LILYGO active."""
     e = expr.strip()
-    if kind == "if" and re.match(r"^0\b", e):
+    if kind == "if" and (re.match(r"^0\b", e) or re.match(r"^(?:ENABLE_SERIAL_DEBUG|ENABLE_STRESS_TESTER)\s*$", e)):
         return False
     if "TARGET_BANANA" in e and "TARGET_LILYGO" not in e:
         if kind == "ifndef" or "!" in e:
@@ -544,6 +545,7 @@ def stateless_mlx_chat(
     call_label: str = "call",
     target_total_cap: int = SAFE_TOTAL_TOKEN_CAP,
     frequency_penalty: float = DEFAULT_FREQUENCY_PENALTY,
+    response_format=None,
 ):
     """
     Executes a strictly stateless 2-message (`[system, user]`) SSE request against LM Studio.
@@ -568,6 +570,8 @@ def stateless_mlx_chat(
     }
     if frequency_penalty and frequency_penalty > 0.0:
         payload["frequency_penalty"] = round(float(frequency_penalty), 3)
+    if response_format:
+        payload["response_format"] = response_format
     req = urllib.request.Request(
         f"{api_base.rstrip('/')}/v1/chat/completions",
         data=json.dumps(payload).encode("utf-8"),
@@ -588,7 +592,20 @@ def stateless_mlx_chat(
     finish_reason = None
     stream_error = None
 
-    with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
+    try:
+        _opened_resp = urllib.request.urlopen(req, timeout=timeout_sec)
+    except urllib.error.HTTPError as _he:
+        if _he.code == 400 and "response_format" in payload:
+            payload.pop("response_format", None)
+            req = urllib.request.Request(
+                f"{api_base.rstrip('/')}/v1/chat/completions",
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+            )
+            _opened_resp = urllib.request.urlopen(req, timeout=timeout_sec)
+        else:
+            raise
+    with _opened_resp as resp:
         ctype = (resp.headers.get("Content-Type") or "").lower()
         if "text/event-stream" not in ctype:
             raw_body = resp.read().decode("utf-8", errors="replace")

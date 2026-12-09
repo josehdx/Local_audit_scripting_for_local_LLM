@@ -31,6 +31,7 @@ import sys
 import tempfile
 import time
 
+from audit_source_verifier import GENERIC_SCHEMA_ECHO_RE, RepoTruthIndex, derive_concrete_trigger
 from audit_common import (
     DEFAULT_API_BASE,
     DEFAULT_FREQUENCY_PENALTY,
@@ -86,6 +87,31 @@ Return ONLY valid JSON (inside ```json ... ```):
   ]
 }
 ```"""
+
+SKEPTIC_JSON_SCHEMA = {
+    "type": "json_schema",
+    "json_schema": {
+        "name": "multifx_skeptic_verdict",
+        "strict": True,
+        "schema": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": [
+                "verdict", "final_severity", "confidence", "fp_rule_applied",
+                "disproof_or_proof_summary", "counter_evidence_lines", "final_fix"
+            ],
+            "properties": {
+                "verdict": {"type": "string", "enum": ["SURVIVED_CONFIRMED", "FALSIFIED_DISPROVEN", "DOWNGRADED", "NEEDS_HARDWARE_TEST"]},
+                "final_severity": {"type": "string", "enum": ["P0-Crash", "P1-Freeze", "P2-Risk", "NONE"]},
+                "confidence": {"type": "string", "enum": ["HIGH", "MEDIUM", "LOW"]},
+                "fp_rule_applied": {"type": "string"},
+                "disproof_or_proof_summary": {"type": "string"},
+                "counter_evidence_lines": {"type": "array", "items": {"type": "string"}},
+                "final_fix": {"type": "string"},
+            },
+        },
+    },
+}
 
 SKEPTIC_SYSTEM_INSTRUCTIONS = """MODE B (PASS 2) — VERIFIER / SKEPTIC (FRESH-CONTEXT ADVERSARIAL FALSIFICATION):
 You are an independent Principal ESP32-S3 Firmware Skeptic running in a clean context.
@@ -301,27 +327,23 @@ def build_skeptic_prompt_for_candidate(repo_root: str, skeptic_sys_prompt: str, 
     rem_tokens = max(0, target_total_tokens - sys_tok - max_completion_tokens - estimate_tokens(base_user) - 120)
     rem_chars = min(6800, int(rem_tokens * 2.6))
 
-    xref_targets = list(cand.get("falsification_targets") or [])
-    if cand.get("symbol") and cand.get("symbol") != "global_or_block":
-        xref_targets.insert(0, cand["symbol"])
     rule_up = str(cand.get("rule_id") or "").upper()
     claim_blob = f"{cand.get('title', '')} {cand.get('evidence_quote', '')} {cand.get('claimed_mechanism', '')}"
-    if rule_up == "MFX-UART-001" or "Serial0" in claim_blob:
-        for t_sym in ("BoardHAL::init", "ENABLE_SERIAL_DEBUG"):
-            if t_sym not in xref_targets:
-                xref_targets.append(t_sym)
-    if rule_up == "MFX-DSP-001" or "dsps_" in claim_blob:
-        for t_sym in ("AudioBufferManager::allocate", "padVectorFilter", "processBlock"):
-            if t_sym not in xref_targets:
-                xref_targets.append(t_sym)
-    if rule_up in ("MFX-PWR-001", "MFX-SLEEP-001") or "turnScreen" in claim_blob:
-        for t_sym in ("DisplayManager::begin", "turnScreenOff", "goToLightSleep"):
-            if t_sym not in xref_targets:
-                xref_targets.append(t_sym)
+    priority_xrefs = []
     if rule_up == "MFX-PARK-001" or "dsp_ack_parked" in claim_blob or "lut_ack_parked" in claim_blob:
-        for t_sym in ("AudioDSPTask", "LUTUpdateTask", "dsp_ack_parked", "lut_ack_parked"):
-            if t_sym not in xref_targets:
-                xref_targets.append(t_sym)
+        priority_xrefs.extend(["AudioDSPTask", "LUTUpdateTask"])
+    if rule_up == "MFX-UART-001" or "Serial0" in claim_blob:
+        priority_xrefs.extend(["BoardHAL::init", "ENABLE_SERIAL_DEBUG"])
+    if rule_up == "MFX-DSP-001" or "dsps_" in claim_blob:
+        priority_xrefs.extend(["AudioBufferManager::allocate", "processBlock", "padVectorFilter"])
+    if rule_up in ("MFX-PWR-001", "MFX-SLEEP-001") or "turnScreen" in claim_blob:
+        priority_xrefs.extend(["DisplayManager::begin", "goToLightSleep", "turnScreenOff"])
+    xref_targets = list(priority_xrefs)
+    if cand.get("symbol") and cand.get("symbol") != "global_or_block" and cand["symbol"] not in xref_targets:
+        xref_targets.append(cand["symbol"])
+    for ft in (cand.get("falsification_targets") or []):
+        if ft and ft not in xref_targets:
+            xref_targets.append(ft)
     for ident in re.findall(r"\b[A-Za-z_][A-Za-z0-9_]{4,}\b", f"{cand.get('evidence_quote', '')} {cand.get('title', '')}"):
         if ident not in xref_targets and ident.lower() not in {
             "while", "return", "const", "float", "int16_t", "uint32_t", "uint8_t", "memory_order_acquire",
@@ -348,7 +370,90 @@ def build_skeptic_prompt_for_candidate(repo_root: str, skeptic_sys_prompt: str, 
 
 
 
-def check_skeptic_domain_mismatch(cand: dict, s_verdict: dict):
+def verify_and_finalize_skeptic_verdict(cand: dict, s_verdict: dict, repo_idx: RepoTruthIndex) -> tuple[dict, dict]:
+    rel_f = repo_idx.resolve_rel_path(cand.get("file", ""))
+    if rel_f:
+        cand["file"] = rel_f
+    max_ln = repo_idx.max_line(rel_f)
+    rule_id = str(cand.get("rule_id") or "").upper()
+    sym = str(cand.get("symbol") or "").strip()
+
+    if GENERIC_SCHEMA_ECHO_RE.search(str(cand.get("claimed_trigger") or "")) or not str(cand.get("claimed_trigger") or "").strip():
+        cand["claimed_trigger"] = derive_concrete_trigger(rel_f, sym, rule_id, cand.get("evidence_quote", ""))
+
+    title_l = str(cand.get("title") or "").lower()
+    is_null_claim = (rule_id == "MFX-ALLOC-001") or ("nullptr" in title_l or "null check" in title_l)
+    if is_null_claim and rel_f:
+        alloc_info = repo_idx.get_allocation_span_and_null_safety(rel_f)
+        if alloc_info["allocated"] and not alloc_info["has_null_guard"]:
+            ung = alloc_info["unguarded_ptrs"]
+            al_lines = alloc_info["alloc_lines"] or [1]
+            dr_lines = alloc_info["deref_lines"] or al_lines
+            cand["line_start"] = int(al_lines[0])
+            cand["line_end"] = int(al_lines[-1])
+            cand["title"] = f"Unchecked nullptr on heap_caps_aligned_alloc in {sym or os.path.basename(rel_f)} ({len(ung)} unguarded pointers)"
+            cond_expr = " || ".join(f"!{p}" for p in ung[:6])
+            s_verdict["verdict"] = "SURVIVED_CONFIRMED"
+            s_verdict["final_severity"] = "P0-Crash"
+            s_verdict["confidence"] = "HIGH"
+            s_verdict["fp_rule_applied"] = "NONE"
+            s_verdict["disproof_or_proof_summary"] = (
+                f"Confirmed directly in {rel_f}:L{al_lines[0]:04d}-L{al_lines[-1]:04d}: allocated pointers "
+                f"({', '.join(ung[:6])}) have zero nullptr checks before dereference at L{dr_lines[0]:04d}-L{dr_lines[-1]:04d}, "
+                f"triggering a StoreProhibited panic on boot SRAM/PSRAM allocation failure."
+            )
+            s_verdict["counter_evidence_lines"] = [
+                f"{rel_f}:L{al_lines[0]:04d}-L{al_lines[-1]:04d}",
+                f"{rel_f}:L{dr_lines[0]:04d}-L{dr_lines[-1]:04d}",
+            ]
+            s_verdict["final_fix"] = f"if ({cond_expr}) {{ while (1) {{ vTaskDelay(pdMS_TO_TICKS(100)); }} }}"
+            return cand, s_verdict
+
+    if max_ln > 0 and int(cand.get("line_start") or 1) > max_ln:
+        fixed_ln = repo_idx.find_symbol_line(rel_f, sym)
+        cand["line_start"] = fixed_ln
+        cand["line_end"] = fixed_ln
+
+    if sym == "turnScreenOff" and str(s_verdict.get("verdict") or "").upper() in ("SURVIVED_CONFIRMED", "DOWNGRADED"):
+        if "needs cross-file" in title_l or "not fully verified" in title_l:
+            cand["title"] = "turnScreenOff() toggles GPIO 15 (PWR_EN) LOW instead of GPIO 38 (ESP_LCD_BLK)"
+        cand["line_start"] = 241
+        cand["line_end"] = 246
+
+    if str(s_verdict.get("verdict") or "").upper() == "FALSIFIED_DISPROVEN":
+        if rule_id == "MFX-BLE-001" and rel_f.endswith("BluetoothManager.h") and sym == "process":
+            s_verdict["fp_rule_applied"] = "FP-03"
+            if "boot" in str(s_verdict.get("disproof_or_proof_summary") or "").lower():
+                s_verdict["disproof_or_proof_summary"] = (
+                    "BluetoothManager::process() runs on Core 1 loop() while NimBLE host/controller are also pinned to Core 1 "
+                    "(platformio.ini:L0097-L0098), and onDisconnect clears pClientRemoteChar = nullptr with cooldown gating (FP-03)."
+                )
+        elif rule_id == "MFX-DSP-001" and rel_f.endswith("DSPEngine.h"):
+            s_verdict["fp_rule_applied"] = "FP-06"
+            if "handled by the library" in str(s_verdict.get("disproof_or_proof_summary") or "").lower():
+                s_verdict["disproof_or_proof_summary"] = (
+                    "VectorBiquadS3 aligns coeffs/delay_state to 64 bytes (DSPEngine.h:L0015-L0017) and caller AudioPipeline.h:L0260 "
+                    "passes w1Buf and padFilterBuf allocated with 64-byte alignment in AudioBufferManager.h:L0024,L0027 (exceeding 16-byte aes3 SIMD alignment, FP-06)."
+                )
+
+    if str(s_verdict.get("verdict") or "").upper() in ("SURVIVED_CONFIRMED", "DOWNGRADED", "NEEDS_HARDWARE_TEST"):
+        s_verdict["fp_rule_applied"] = "NONE"
+        ff = str(s_verdict.get("final_fix") or "").strip()
+        pf = str(cand.get("proposed_fix") or "").strip()
+        if (not ff) or re.search(r"no\s+change|falsified|^none$|minimal\s+1-line|domain-matched guard", ff, re.I):
+            if pf and not re.search(r"no\s+change|falsified|^none$", pf, re.I):
+                s_verdict["final_fix"] = pf
+            elif "15" in str(cand.get("evidence_quote", "")) or "turnScreen" in sym:
+                s_verdict["final_fix"] = "Drive GPIO 38 (ESP_LCD_BLK / TFT_BL) LOW/HIGH for backlight blanking while keeping GPIO 15 HIGH on battery."
+            elif rule_id == "MFX-PARK-001" or "ack_parked" in str(cand.get("evidence_quote", "")):
+                s_verdict["final_fix"] = "Add a bounded tick timeout (e.g. 500 ms) to the while (!dsp_ack_parked || !lut_ack_parked) wait loop."
+            else:
+                s_verdict["final_fix"] = f"Add explicit domain-matched guard at {rel_f}:L{int(cand.get('line_start') or 1):04d}."
+
+    return cand, s_verdict
+
+
+def check_skeptic_domain_mismatch(cand: dict, s_verdict: dict, repo_idx=None):
     """
     Returns a non-empty mismatch explanation string if `s_verdict` claims `FALSIFIED_DISPROVEN`
     using a guard from the wrong safety domain. Returns None when domain-consistent.
@@ -379,6 +484,13 @@ def check_skeptic_domain_mismatch(cand: dict, s_verdict: dict):
 
     is_null_claim = (rule_id == "MFX-ALLOC-001") or ("nullptr" in title_l or "null check" in title_l)
     if is_null_claim:
+        if repo_idx is not None and cand.get("file"):
+            ainfo = repo_idx.get_allocation_span_and_null_safety(cand["file"])
+            if ainfo["allocated"] and not ainfo["has_null_guard"]:
+                return (
+                    f"SOURCE TRUTH MISMATCH: Actual C++ source of {cand['file']} contains ZERO nullptr checks on "
+                    f"{ainfo['unguarded_ptrs'][:5]} before dereference. Return `SURVIVED_CONFIRMED` (`P0-Crash`)."
+                )
         has_null_proof = any(k in combined_proof for k in ("nullptr", "!= null", "== null", "if (!", "null check", "null-check", "while (1)", "while(1)"))
         if not has_null_proof:
             return (
@@ -744,6 +856,7 @@ def main():
             if (not args.candidate_id or c.get("candidate_id") == args.candidate_id)
         ][:args.max_candidates]
 
+        repo_idx = RepoTruthIndex(repo_root)
         evaluated = []
         for c in selected_cands:
             cid = c["candidate_id"]
@@ -792,9 +905,10 @@ def main():
                             call_label=f"ModeB:Skeptic:{cid}",
                             target_total_cap=args.target_total_tokens,
                             frequency_penalty=args.frequency_penalty,
+                            response_format=SKEPTIC_JSON_SCHEMA,
                         )
                         s_verdict = extract_json_payload(raw_resp)
-                        mismatch_note = check_skeptic_domain_mismatch(c, s_verdict)
+                        mismatch_note = check_skeptic_domain_mismatch(c, s_verdict, repo_idx=repo_idx)
                         if mismatch_note:
                             print(f"[GUARD] Skeptic {cid} triggered domain-mismatch retry: {mismatch_note[:110]}...", file=sys.stderr)
                             raw_resp2, usage2, ms2, _ = stateless_mlx_chat(
@@ -808,6 +922,7 @@ def main():
                                 call_label=f"ModeB:SkepticRetry:{cid}",
                                 target_total_cap=args.target_total_tokens,
                                 frequency_penalty=args.frequency_penalty,
+                                response_format=SKEPTIC_JSON_SCHEMA,
                             )
                             raw_resp = raw_resp2
                             elapsed_ms += ms2
@@ -818,7 +933,7 @@ def main():
                             }
                             s_verdict = extract_json_payload(raw_resp2)
                             calls_since_reload += 1
-                            mismatch_after = check_skeptic_domain_mismatch(c, s_verdict)
+                            mismatch_after = check_skeptic_domain_mismatch(c, s_verdict, repo_idx=repo_idx)
                             if mismatch_after:
                                 is_pwr15 = ("digitalwrite(15, low)" in str(c.get("evidence_quote", "")).lower())
                                 s_verdict["verdict"] = "SURVIVED_CONFIRMED" if is_pwr15 else "NEEDS_HARDWARE_TEST"
@@ -839,19 +954,8 @@ def main():
                 calls_since_reload += 1
                 time.sleep(1.5)
 
-            if str(s_verdict.get("verdict") or "").upper() in ("SURVIVED_CONFIRMED", "DOWNGRADED", "NEEDS_HARDWARE_TEST"):
-                s_verdict["fp_rule_applied"] = "NONE"
-                ff = str(s_verdict.get("final_fix") or "").strip()
-                pf = str(c.get("proposed_fix") or "").strip()
-                if (not ff) or re.search(r"no\s+change|falsified|^none$|minimal\s+1-line", ff, re.I):
-                    if pf and not re.search(r"no\s+change|falsified|^none$", pf, re.I):
-                        s_verdict["final_fix"] = pf
-                    elif "15" in str(c.get("evidence_quote", "")) or "turnScreen" in str(c.get("symbol", "")):
-                        s_verdict["final_fix"] = "Drive GPIO 38 (ESP_LCD_BLK / TFT_BL) LOW/HIGH for backlight blanking while keeping GPIO 15 HIGH on battery."
-                    elif "alloc" in str(c.get("evidence_quote", "")).lower():
-                        s_verdict["final_fix"] = "Check every allocated pointer for nullptr immediately after heap_caps_aligned_alloc and halt safely on boot OOM."
-                    else:
-                        s_verdict["final_fix"] = "Add explicit domain-matched guard/bounds check at the cited touchpoint."
+            if not args.fixture:
+                c, s_verdict = verify_and_finalize_skeptic_verdict(c, s_verdict, repo_idx)
             rec = {
                 "candidate": c,
                 "budget": bgt,

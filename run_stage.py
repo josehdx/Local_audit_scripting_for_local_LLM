@@ -271,8 +271,8 @@ def fetch_file_slice(spec, repo_root):
             all_lines = ["// [INACTIVE IN TARGET_LILYGO: ENABLE_STRESS_TESTER == false in SystemState.h]"] + ["" for _ in all_lines[1:]]
     else:
         try:
-            from audit_common import mask_inactive_preprocessor_blocks
-            all_lines = [txt if act else "// [inactive preprocessor block masked]" for act, txt in mask_inactive_preprocessor_blocks(all_lines)]
+            from audit_common import mask_inactive_preprocessor_lines
+            all_lines = [txt if act else "// [inactive preprocessor block masked]" for act, txt in mask_inactive_preprocessor_lines(all_lines)]
         except Exception:
             pass
     if end_line is None:
@@ -832,6 +832,14 @@ def main():
             )
 
     message = resolve_literal_file_placeholders(message, snippets, files)
+    try:
+        from audit_source_verifier import RepoTruthIndex, filter_stage_markdown_with_repo
+        _repo_idx = RepoTruthIndex(args.repo_root)
+        message, _dropped_notes = filter_stage_markdown_with_repo(message, _repo_idx)
+        for _dn in _dropped_notes:
+            print(f"[SOURCE-GATEKEEPER] Stage {args.stage}: {_dn}", file=sys.stderr)
+    except Exception as _ve:
+        print(f"[WARN] Source gatekeeper skipped: {_ve}", file=sys.stderr)
     message = sanitize_stage_markdown(message, truncated_at_limit=hit_token_ceiling)
     usage = result.get("usage", {})
     total_tokens = usage.get("total_tokens")
