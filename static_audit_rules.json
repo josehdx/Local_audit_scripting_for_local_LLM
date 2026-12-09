@@ -1,0 +1,147 @@
+{
+  "version": "13.0.0",
+  "target": "lilygo-t-display-s3 (TARGET_LILYGO)",
+  "notes": "Deterministic Phase-1 seed rules for static_triage.py. Edit regexes or add rules here; inactive #ifdef TARGET_BANANA and #if 0 blocks are masked automatically before matching.",
+  "rules": [
+    {
+      "id": "MFX-PWR-001",
+      "name": "LilygoPowerRailBacklightMismatch",
+      "title": "GPIO 15 (PWR_EN) toggled instead of GPIO 38 (ESP_LCD_BLK) or BAT_ADC read with GPIO 15 LOW",
+      "default_severity": "P2-Risk",
+      "fp_ref": "FP-01 / HARDWARE_REF.md \u00a72",
+      "regex": "\\b(?:digitalWrite|gpio_set_level)\\s*\\(\\s*(?:15|PWR_EN)\\b",
+      "file_glob": "src/**",
+      "description": "Verify whether GPIO 15 (PWR_EN) is used for screen blanking instead of GPIO 38 (ESP_LCD_BLK / TFT_BL). On USB VBUS, diode D1 keeps Q1 ON so GPIO 15 LOW fails to turn off the backlight; on battery, GPIO 15 LOW cuts V3V (ST7789 power) and BAT_ADC (GPIO 4). Boot-time digitalWrite(15, HIGH) in setup() is SAFE."
+    },
+    {
+      "id": "MFX-ALLOC-001",
+      "name": "UncheckedHeapOrPsramAllocation",
+      "title": "Heap / PSRAM / DMA allocation must check for nullptr before dereference or memset",
+      "default_severity": "P0-Crash",
+      "fp_ref": "FP-05",
+      "regex": "\\b(?:heap_caps_aligned_alloc|heap_caps_malloc|heap_caps_calloc|ps_malloc|ps_calloc|malloc|calloc)\\s*\\(",
+      "file_glob": "src/**",
+      "description": "Verify that the returned pointer is checked against nullptr before any memset, loop write, task creation, or dereference (including inside companion init functions like generateStaticTables()). Boot-time halt loops after a null check (FP-05) are SAFE."
+    },
+    {
+      "id": "MFX-GPIO-002",
+      "name": "ReservedFlashOctalPsramGpio26To37",
+      "title": "Reserved ESP32-S3R8 QIO Flash / Octal PSRAM GPIO 26-37 touchpoint",
+      "default_severity": "P0-Crash",
+      "fp_ref": "FP-02 / HARDWARE_REF.md \u00a71",
+      "regex": "\\b(?:pinMode|digitalWrite|digitalRead|analogRead|gpio_set_direction|gpio_set_level|GPIO_NUM_)(?:\\s*\\(\\s*)?(?:2[6-9]|3[0-7])\\b",
+      "file_glob": "src/**",
+      "description": "GPIO 26-32 drive QIO Flash (W25Q128JV) and GPIO 33-37 drive Octal PSRAM on ESP32-S3R8. Any active TARGET_LILYGO usage crashes immediately."
+    },
+    {
+      "id": "MFX-UART-001",
+      "name": "Serial0UartCollisionWithI2sPins43And44",
+      "title": "Serial0 (UART0) activity while Mode 0 I2S uses GPIO 43 (MCLK) & GPIO 44 (BCLK)",
+      "default_severity": "P2-Risk",
+      "fp_ref": "FP-02 / HARDWARE_REF.md \u00a73",
+      "regex": "\\b(?:Serial0\\s*\\.\\s*begin|uart_driver_install|uart_set_pin)\\s*\\(",
+      "file_glob": "src/**",
+      "description": "BoardHAL::init() calls Serial0.end() when ENABLE_SERIAL_DEBUG == 0, making subsequent Serial0.print* calls harmless no-ops. Flag ONLY runtime code that re-enables UART0 (Serial0.begin / uart_set_pin) on GPIO 43/44 while Mode 0 I2S is active."
+    },
+    {
+      "id": "MFX-I2S-001",
+      "name": "I2sDriverErrorAndPartialReadHandling",
+      "title": "ESP-IDF i2s_std channel init/enable/read/write error or partial-frame handling",
+      "default_severity": "P1-Freeze",
+      "fp_ref": "FP-03",
+      "regex": "\\b(?:i2s_new_channel|i2s_channel_init_std_mode|i2s_channel_enable|i2s_channel_read|i2s_channel_write)\\s*\\(",
+      "file_glob": "src/**",
+      "description": "Check that esp_err_t return values from i2s_channel_init_std_mode / i2s_new_channel are checked before exposing tx_chan/rx_chan handles, and that error branches in AudioDSPTask yield/delay so Core 0 Priority 20 never spins 100% starving IDLE0 TWDT."
+    },
+    {
+      "id": "MFX-SLEEP-001",
+      "name": "StandbyLightSleepAndWakeSafety",
+      "title": "Standby / light-sleep entry, wake trigger coverage, and peripheral/ST7789 restore",
+      "default_severity": "P1-Freeze",
+      "fp_ref": "FP-01",
+      "regex": "\\b(?:goToLightSleep|esp_light_sleep_start|turnScreenOff|turnScreenOn)\\s*\\(",
+      "file_glob": "src/**",
+      "description": "Check standby/wake flow: ensure sleep is not entered under a spinlock/ISR, Core 1 wake loop cannot deadlock or ignore active controls, ADC/I2S/DMA are restored in order before unparking DSP, and ST7789/GPIO 38 backlight state recovers cleanly on both USB and battery."
+    },
+    {
+      "id": "MFX-SYNC-001",
+      "name": "CriticalSectionSpinlockBlockingOrIsrHazard",
+      "title": "FreeRTOS spinlock / CriticalSectionGuard / mutex scope & blocking call check",
+      "default_severity": "P0-Crash",
+      "fp_ref": "FP-04",
+      "regex": "\\b(?:CriticalSectionGuard|portENTER_CRITICAL|portENTER_CRITICAL_ISR|xSemaphoreTake)\\b",
+      "file_glob": "src/**",
+      "description": "Verify no blocking API (vTaskDelay, Serial/USB/BLE TX, NVS/Flash, SPI TFT, I2S DMA, malloc/free) runs while a portMUX_TYPE spinlock is held (causes Interrupt WDT panic), and verify lock acquisition order cannot deadlock."
+    },
+    {
+      "id": "MFX-PARK-001",
+      "name": "CrossCoreDspParkHandshakeDeadlock",
+      "title": "Unbounded while() spin/wait on dsp_ack_parked / lut_ack_parked",
+      "default_severity": "P1-Freeze",
+      "fp_ref": "FP-03",
+      "regex": "\\bwhile\\s*\\([^{;]*(?:dsp_ack_parked|lut_ack_parked|dsp_ready_for_i2s)",
+      "file_glob": "src/**",
+      "description": "Intentional DSP parking is safe (FP-03), EXCEPT if a task failed to spawn (nullptr handle), is already blocked on portMAX_DELAY i2s_channel_read while I2S DMA clocks stopped, or two Core 1 callers race on dsp_is_paused causing an infinite wait."
+    },
+    {
+      "id": "MFX-DSP-001",
+      "name": "EspDspSimdAlignmentAndLengthBounds",
+      "title": "esp-dsp SIMD call (dsps_* / dspi_*) 16-byte buffer alignment & length bounds",
+      "default_severity": "P0-Crash",
+      "fp_ref": "FP-06",
+      "regex": "\\b(?:dsps_|dspi_)[A-Za-z0-9_]+\\s*\\(",
+      "file_glob": "src/**",
+      "description": "Verify every buffer pointer passed to esp-dsp aes3 SIMD functions is 16-byte (or 64-byte) aligned and non-null, and that the element count cannot exceed the allocated buffer length."
+    },
+    {
+      "id": "MFX-FLASH-001",
+      "name": "FlashNvsOtaMscConcurrentWithCore0Dsp",
+      "title": "NVS / FATFS / OTA / USB-MSC flash write must park Core 0 DSP or stay IRAM-safe",
+      "default_severity": "P0-Crash",
+      "fp_ref": "FP-03",
+      "regex": "\\b(?:preferences\\.(?:put|clear|remove)|nvs_set_|nvs_commit|Update\\.(?:begin|write|end)|FFat\\.|USBMSC)\\b",
+      "file_glob": "src/**",
+      "description": "SPI Flash erase/write disables flash cache on both cores. Verify Core 0 AudioDSPTask (and any non-IRAM ISR/LUT access) is safely parked or inactive during runtime NVS, OTA, or USB MSC flash writes."
+    },
+    {
+      "id": "MFX-RT-HEAP-001",
+      "name": "RealtimeOrCallbackHeapFragmentation",
+      "title": "Dynamic heap / Arduino String / std::vector allocation in live loop or BLE/MIDI callbacks",
+      "default_severity": "P2-Risk",
+      "fp_ref": "FP-05",
+      "regex": "(?:\\bnew\\s+[A-Za-z_]\\w*|\\bString\\s+[A-Za-z_]\\w*|\\.push_back\\s*\\()",
+      "file_glob": "src/**",
+      "description": "Boot-time allocations in setup()/init() are safe (FP-05). Flag ONLY dynamic allocations inside AudioDSPTask, rapid MIDI CC / NimBLE callbacks, or high-rate per-frame UI/telemetry paths that fragment heap during a live set."
+    },
+    {
+      "id": "MFX-BLE-001",
+      "name": "NimBleCallbackToctouAndPointerSafety",
+      "title": "NimBLE client/characteristic pointer TOCTOU or cross-task state mutation",
+      "default_severity": "P0-Crash",
+      "fp_ref": "FP-03",
+      "regex": "\\b(?:NimBLEDevice|pClient|pRemoteCharacteristic|onNotify|onDisconnect|onConnect)\\b",
+      "file_glob": "src/hardware/BluetoothManager.h",
+      "description": "NimBLE runs on Core 1 in its own FreeRTOS host task while loop() also runs on Core 1. Check for disconnect TOCTOU races where a cached client/characteristic pointer becomes null/dangling mid-operation in BluetoothManager::process() or callbacks."
+    },
+    {
+      "id": "MFX-TFT-001",
+      "name": "TftParallelBusAndSpriteSafety",
+      "title": "TFT_eSPI / TFT_eSprite allocation check and single-owner bus access",
+      "default_severity": "P0-Crash",
+      "fp_ref": "FP-01 / HARDWARE_REF.md \u00a73",
+      "regex": "\\b(?:createSprite|pushSprite|tft\\.init|TFT_BL)\\b",
+      "file_glob": "src/system/DisplayManager.h",
+      "description": "TFT_eSPI is not thread-safe. Verify all TFT_eSPI/sprite draws occur exclusively on a single task (Core 1 loop), createSprite return pointers are checked before drawing, and TFT_BL (GPIO 38) state matches standby/wake transitions."
+    },
+    {
+      "id": "MFX-INDEX-001",
+      "name": "ExternalIndexAndRingBufferBounds",
+      "title": "MIDI / ADC / LUT / ring-buffer array index bounds and denominator zero-checks",
+      "default_severity": "P0-Crash",
+      "fp_ref": "FP-04",
+      "regex": "\\b(?:effectMemory|fxParams|pitchLutBuffer|delayBuffer|freezeBuffer|fbDelayBuffer|sramPitchLow|sramPitchHigh)\\s*\\[",
+      "file_glob": "src/**",
+      "description": "Verify all indices into shared effect arrays, LUTs (16384 entries), and PSRAM delay/freeze ring buffers are clamped/wrapped within allocated bounds even under extreme MIDI CC/PitchBend, sample-rate toggle (48k/96k), or negative pitch ratios."
+    }
+  ]
+}

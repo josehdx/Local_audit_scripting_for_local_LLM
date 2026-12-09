@@ -1,0 +1,44 @@
+# Optional Semgrep C/C++ AST Rule Pack for MultiFX (LilyGO T-Display-S3)
+# Used automatically by `static_triage.py --scanner auto` or `--scanner semgrep` when `semgrep` is installed.
+# Install Semgrep optionally with: `brew install semgrep` or `pipx install semgrep`
+# When Semgrep is not installed, `static_triage.py` uses `static_audit_rules.json` + ripgrep/Python AST slicer.
+
+rules:
+  - id: MFX-PWR-001
+    languages: [cpp, c]
+    message: "GPIO 15 (PWR_EN) toggled; verify against GPIO 38 (ESP_LCD_BLK) & USB VBUS diode-OR (HARDWARE_REF.md §2)."
+    severity: WARNING
+    patterns:
+      - pattern-either:
+          - pattern: digitalWrite(15, $VAL)
+          - pattern: gpio_set_level((gpio_num_t)15, $VAL)
+
+  - id: MFX-ALLOC-001
+    languages: [cpp, c]
+    message: "Heap/PSRAM allocation; verify nullptr check before dereference or memset (FP-05)."
+    severity: ERROR
+    patterns:
+      - pattern-either:
+          - pattern: heap_caps_aligned_alloc($ALIGN, $SIZE, $CAPS)
+          - pattern: heap_caps_malloc($SIZE, $CAPS)
+          - pattern: ps_malloc($SIZE)
+          - pattern: malloc($SIZE)
+
+  - id: MFX-I2S-001
+    languages: [cpp, c]
+    message: "I2S channel call; verify esp_err_t check and Core 0 TWDT yield on error (FP-03)."
+    severity: WARNING
+    patterns:
+      - pattern-either:
+          - pattern: i2s_channel_init_std_mode($CH, $CFG)
+          - pattern: i2s_new_channel($CFG, $TX, $RX)
+          - pattern: i2s_channel_read($CH, $BUF, $LEN, $OUT, $TO)
+
+  - id: MFX-SYNC-001
+    languages: [cpp, c]
+    message: "Spinlock critical section; ensure no blocking I/O, delay, or flash write occurs while held."
+    severity: ERROR
+    patterns:
+      - pattern-either:
+          - pattern: CriticalSectionGuard $GUARD($MUX);
+          - pattern: portENTER_CRITICAL($MUX)
