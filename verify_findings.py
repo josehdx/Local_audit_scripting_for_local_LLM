@@ -71,8 +71,8 @@ def parse_markdown_findings(report_text: str):
         if active_item:
             body = re.sub(r"\s+", " ", active_item["body"]).strip()
             body = body.strip("*_ ")
-            if "|" in body:
-                segs = body.split("|")
+            if " | " in body:
+                segs = re.split(r"\s+\|\s+", body)
                 segs[0] = segs[0].strip().strip("*").strip()
                 body = " | ".join(s.strip() for s in segs)
             st_files = stage_targets.get(active_item["stage"], [])
@@ -178,7 +178,7 @@ def parse_markdown_findings(report_text: str):
     grouped = {}
     order = []
     for item in filtered_items:
-        parts = [p.strip() for p in item["body"].split("|")]
+        parts = [p.strip() for p in re.split(r"\s+\|\s+", item["body"])]
         title_norm = re.sub(r"[^a-z0-9]+", " ", (parts[0] if parts else item["body"]).lower()).strip()
         m_file = _MD_FILE_LOC_RE.search(item["body"])
         file_key = os.path.basename(m_file.group(1)).lower() if m_file else ""
@@ -239,19 +239,20 @@ def extract_findings(report_text):
 
 def build_web_query(finding):
     body = finding["body"]
-    parts = [p.strip() for p in body.split("|")]
+    parts = [p.strip() for p in re.split(r"\s+\|\s+", body)]
     title = parts[0] if parts else body
     mech = parts[3] if len(parts) >= 4 else ""
 
     symbols = re.findall(
         r"\b(?:i2s_[a-z0-9_]+|adc_continuous_[a-z0-9_]+|esp_light_sleep_[a-z0-9_]+|"
         r"esp_task_wdt_[a-z0-9_]+|dsps_[a-z0-9_]+|dspi_[a-z0-9_]+|NimBLE[A-Za-z0-9_]*|"
-        r"TFT_eSPI|TinyUSB|Control_Surface|AW9364\w*|AP2112K|TP4065|W25Q128\w*|xTaskCreate\w*|"
-        r"portENTER_CRITICAL\w*|ps_malloc|heap_caps_malloc|GPIO\s*\d+)\b",
+        r"TFT_eSPI|ST7789|TinyUSB|Control_Surface|AW9364\w*|AP2112K|TP4065|W25Q128\w*|xTaskCreate\w*|"
+        r"portENTER_CRITICAL\w*|ps_malloc|heap_caps_aligned_alloc|heap_caps_malloc|StoreProhibited|GPIO\s*\d+)\b",
         body,
     )
-    sym_str = " ".join(dict.fromkeys(symbols[:4]))
-    core = f"{title} {sym_str} {mech[:90]}".strip()
+    sym_str = " ".join(dict.fromkeys(symbols[:5]))
+    clean_mech = re.sub(r"\bsrc/[A-Za-z0-9_./-]+(?::L?\d+(?:-L?\d+)?)?:?", " ", mech)
+    core = f"{title} {sym_str} {clean_mech[:95]}".strip()
     core = re.sub(r"[`*\"'|]", " ", core)
     core = re.sub(r"\s+", " ", core).strip()
     if "esp32" not in core.lower() and "esp-idf" not in core.lower():
@@ -393,6 +394,37 @@ def adjudicate_with_llm(api_base, model_id, context_rules, finding, query, searc
     return data["choices"][0]["message"]["content"].strip()
 
 
+def resolve_tavily_key(explicit_key="", explicit_env_file=""):
+    if explicit_key and explicit_key.strip():
+        return explicit_key.strip()
+    env_k = (os.environ.get("TAVILY_API_KEY") or "").strip()
+    if env_k:
+        return env_k
+    candidates = [
+        explicit_env_file,
+        os.path.join(SCRIPT_DIR, ".env.local"),
+        os.path.join(DEFAULT_REPO_ROOT, ".env.local"),
+        DEFAULT_HX_ENV,
+    ]
+    for path in candidates:
+        if not path or not os.path.isfile(path):
+            continue
+        try:
+            with open(path, "r", encoding="utf-8", errors="replace") as f:
+                for raw_ln in f:
+                    ln = raw_ln.strip()
+                    if not ln or ln.startswith("#"):
+                        continue
+                    m = re.match(r"^(?:export\s+)?TAVILY_API_KEY\s*=\s*(.+)$", ln)
+                    if m:
+                        val = m.group(1).strip().strip("'\"").strip()
+                        if val and not val.lower().startswith("your_"):
+                            return val
+        except Exception:
+            pass
+    return ""
+
+
 def load_optional_file(path):
     if path and os.path.isfile(path):
         with open(path, "r", encoding="utf-8", errors="replace") as f:
@@ -470,10 +502,12 @@ def main():
     hw_txt = load_optional_file(os.path.join(args.repo_root, "HARDWARE_REF.md"))
     context_rules = "\n\n".join(x for x in (rules_txt, hw_txt) if x)
 
+    suite_ver_p = os.path.join(SCRIPT_DIR, "SUITE_VERSION.txt")
+    suite_ver = open(suite_ver_p, "r", encoding="utf-8").read().strip() if os.path.isfile(suite_ver_p) else "v15"
     lines = [
-        f"# MultiFX Web-Verified Audit Report ({args.approach.capitalize()})",
+        f"# MultiFX Web-Verified Audit Report ({args.approach} — {suite_ver})",
         "",
-        f"- **Generated:** {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
+        f"- **Suite Version:** `{suite_ver}` | **Generated:** {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
         f"- **Source Report:** `{report_path}`",
         f"- **Findings Extracted:** {len(findings)}",
         f"- **Search Engine Mode:** `{args.engine}` (Tavily key detected: `{'yes' if tavily_key else 'no'}`)",
