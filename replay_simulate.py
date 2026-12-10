@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Instant Offline Real-World Replay & Simulation Harness (`replay_simulate.py` — v14).
+Instant Offline Real-World Replay & Simulation Harness (`replay_simulate.py` — v17+).
 
 Replays recorded raw `qwen2.5-coder-14b-instruct-mlx` responses from:
   1. Mode A (`logs_static_triage/latest_batches/batch_*.json` + `static_seeds_latest.json`)
@@ -48,10 +48,10 @@ def count_md_bugs(md_text: str) -> list[str]:
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Replay recorded local-LLM audit logs through v14 Source-Truth Gatekeeper (<1s).")
+    ap = argparse.ArgumentParser(description="Replay recorded local-LLM audit logs through C++ Source-Truth Gatekeeper (<1s).")
     ap.add_argument("--audit-root", default=DEFAULT_AUDIT_ROOT)
     ap.add_argument("--repo-root", default=DEFAULT_REPO_ROOT)
-    ap.add_argument("--write-reports", action="store_true", help="Write cleaned v14 reports to logs_*/")
+    ap.add_argument("--write-reports", action="store_true", help="Write cleaned reports to logs_*/")
     args = ap.parse_args()
 
     t0 = time.time()

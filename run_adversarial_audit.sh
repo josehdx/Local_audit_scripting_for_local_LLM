@@ -318,7 +318,7 @@ start_auto_preflight
 
 WIRED_MB="$(sysctl -n iogpu.wired_limit_mb 2>/dev/null || echo 0)"
 echo "------------------------------------------------------------"
-SUITE_VER="$(cat "$SCRIPT_DIR/SUITE_VERSION.txt" 2>/dev/null || echo v15)"
+SUITE_VER="$(cat "$SCRIPT_DIR/SUITE_VERSION.txt" 2>/dev/null || echo v17)"
 echo "[Mode B: Adversarial Verification (${SUITE_VER})] Wired VRAM limit: ${WIRED_MB} MB"
 echo "------------------------------------------------------------"
 
@@ -469,7 +469,7 @@ else
   sleep 1
 fi
 
-log_mem_marker "START Mode B adversarial_verify.py [${SUITE_VER:-v15}]"
+log_mem_marker "START Mode B adversarial_verify.py [${SUITE_VER:-v17}]"
 python3 "$ENGINE" \
   --repo-root "$REPO_ROOT" \
   --audit-root "$AUDIT_ROOT" \
@@ -493,5 +493,10 @@ echo "     SARIF 2.1.0:    $MODE_LOGS_DIR/adversarial_findings_latest.sarif.json
 echo "     Report MD:      $MODE_LOGS_DIR/adversarial_report_latest.md"
 echo "     LMS Server Log: $LMS_LOG_FILE"
 echo "     Memory Log:     $MEM_LOG_FILE"
+<<<<<<< HEAD
 echo "     Web Verify:     python3 \"$SCRIPT_DIR/verify_findings.py\" --approach adversarial"
 echo "============================================================"
+=======
+echo "     Web Verify:     python3 \"$SCRIPT_DIR/verify_findings.py\" --approach adversarial --no-llm"
+echo "============================================================"
+>>>>>>> 6508096 (File structure added)

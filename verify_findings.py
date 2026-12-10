@@ -402,6 +402,7 @@ def resolve_tavily_key(explicit_key="", explicit_env_file=""):
         return env_k
     candidates = [
         explicit_env_file,
+        os.path.join(DEFAULT_AUDIT_ROOT, ".env.local"),
         os.path.join(SCRIPT_DIR, ".env.local"),
         os.path.join(DEFAULT_REPO_ROOT, ".env.local"),
         DEFAULT_HX_ENV,
@@ -502,8 +503,12 @@ def main():
     hw_txt = load_optional_file(os.path.join(args.repo_root, "HARDWARE_REF.md"))
     context_rules = "\n\n".join(x for x in (rules_txt, hw_txt) if x)
 
-    suite_ver_p = os.path.join(SCRIPT_DIR, "SUITE_VERSION.txt")
-    suite_ver = open(suite_ver_p, "r", encoding="utf-8").read().strip() if os.path.isfile(suite_ver_p) else "v16"
+    suite_ver_p = (
+        os.path.join(args.audit_root, "SUITE_VERSION.txt")
+        if os.path.isfile(os.path.join(args.audit_root, "SUITE_VERSION.txt"))
+        else os.path.join(SCRIPT_DIR, "SUITE_VERSION.txt")
+    )
+    suite_ver = open(suite_ver_p, "r", encoding="utf-8").read().strip() if os.path.isfile(suite_ver_p) else "v17"
     lines = [
         f"# MultiFX Web-Verified Audit Report ({args.approach} — {suite_ver})",
         "",

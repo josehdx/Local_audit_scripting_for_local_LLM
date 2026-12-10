@@ -915,7 +915,7 @@ rebuild_combined_aider_report() {
   local combined="$AIDER_LOGS_DIR/full_aider_report_latest.md"
   {
     local sver
-    sver="$(cat "$AUDIT_ROOT/SUITE_VERSION.txt" 2>/dev/null || echo v15)"
+    sver="$(cat "$AUDIT_ROOT/SUITE_VERSION.txt" 2>/dev/null || echo v17)"
     echo "# MultiFX LilyGO T-Display-S3 Consolidated Aider Audit Report (${sver} — 15 Stages, Source-Verified)"
     echo ""
     echo "- **Suite Version:** \`${sver}\` | **Updated:** $(date '+%Y-%m-%d %H:%M:%S')"

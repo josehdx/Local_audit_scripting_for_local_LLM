@@ -30,12 +30,35 @@ import urllib.request
 # Local Model Endpoint & Token Budget Defaults (Edit or override via CLI/env)
 # ------------------------------------------------------------------------------
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+def _load_dotenv_if_present(dotenv_path: str) -> None:
+    if not dotenv_path or not os.path.isfile(dotenv_path):
+        return
+    try:
+        with open(dotenv_path, "r", encoding="utf-8", errors="replace") as f:
+            for raw_ln in f:
+                ln = raw_ln.strip()
+                if not ln or ln.startswith("#"):
+                    continue
+                m = re.match(r"^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$", ln)
+                if not m:
+                    continue
+                k, v = m.group(1), m.group(2).strip().strip("'\"").strip()
+                if v and not v.lower().startswith("your_") and k not in os.environ:
+                    os.environ[k] = v
+    except Exception:
+        pass
+
+
+_load_dotenv_if_present(os.path.join(SCRIPT_DIR, ".env.local"))
+
 _SUITE_VER_FILE = os.path.join(SCRIPT_DIR, "SUITE_VERSION.txt")
 AUDIT_SUITE_VERSION = (
     open(_SUITE_VER_FILE, "r", encoding="utf-8").read().strip()
     if os.path.isfile(_SUITE_VER_FILE)
-    else "v16"
-) or "v16"
+    else "v17"
+) or "v17"
 DEFAULT_AUDIT_ROOT = os.environ.get("MULTIFX_AUDIT_ROOT", SCRIPT_DIR)
 DEFAULT_REPO_ROOT = os.environ.get("MULTIFX_REPO_ROOT", "/Users/jose/Documents/Git/MultiFX")
 DEFAULT_API_BASE = os.environ.get("LMS_API_BASE", "http://127.0.0.1:1235")

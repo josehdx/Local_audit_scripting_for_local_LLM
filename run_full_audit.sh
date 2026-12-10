@@ -655,9 +655,9 @@ REPORT_PATH="$PIPELINE_LOGS_DIR/full_audit_report_${TIMESTAMP}.md"
 LATEST_REPORT_PATH="$PIPELINE_LOGS_DIR/full_audit_report_latest.md"
 
 cat > "$REPORT_PATH" <<EOF
-# MultiFX LilyGO T-Display-S3 Full Local Audit Report (Pipeline $(cat "$SCRIPT_DIR/SUITE_VERSION.txt" 2>/dev/null || echo v15) — 15 Stages, Source-Verified)
+# MultiFX LilyGO T-Display-S3 Full Local Audit Report (Pipeline $(cat "$SCRIPT_DIR/SUITE_VERSION.txt" 2>/dev/null || echo v17) — 15 Stages, Source-Verified)
 
-- **Suite Version:** `$(cat "$SCRIPT_DIR/SUITE_VERSION.txt" 2>/dev/null || echo v15)` | **Date:** $(date '+%Y-%m-%d %H:%M:%S')
+- **Suite Version:** `$(cat "$SCRIPT_DIR/SUITE_VERSION.txt" 2>/dev/null || echo v17)` | **Date:** $(date '+%Y-%m-%d %H:%M:%S')
 - **Model:** \`${SELECTED_KEY}\` (${SELECTED_FMT}, identifier: \`${EFFECTIVE_MODEL_ID}\`, headless)
 - **Context Length:** ${ctx_input}
 - **VRAM Wired Limit:** ${WIRED_MB} MB

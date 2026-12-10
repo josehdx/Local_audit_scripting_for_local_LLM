@@ -1,1 +1,53 @@
-.aider*
+# Secrets & local overrides
+.env
+.env.local
+.env.*.local
+
+# Persistent Oracle AST-slice cache & autotune profile
+.oracle_state/
+
+# Generated dashboard & runtime audit logs (preserve directory .gitkeep placeholders)
+ORACLE_AUDIT_DASHBOARD.md
+logs_static_triage/*
+!logs_static_triage/.gitkeep
+!logs_static_triage/lms/
+logs_static_triage/lms/*
+!logs_static_triage/lms/.gitkeep
+!logs_static_triage/memory/
+logs_static_triage/memory/*
+!logs_static_triage/memory/.gitkeep
+
+logs_adversarial/*
+!logs_adversarial/.gitkeep
+!logs_adversarial/lms/
+logs_adversarial/lms/*
+!logs_adversarial/lms/.gitkeep
+!logs_adversarial/memory/
+logs_adversarial/memory/*
+!logs_adversarial/memory/.gitkeep
+
+logs_pipeline/*
+!logs_pipeline/.gitkeep
+!logs_pipeline/lms/
+logs_pipeline/lms/*
+!logs_pipeline/lms/.gitkeep
+!logs_pipeline/memory/
+logs_pipeline/memory/*
+!logs_pipeline/memory/.gitkeep
+
+logs_aider/*
+!logs_aider/.gitkeep
+!logs_aider/lms/
+logs_aider/lms/*
+!logs_aider/lms/.gitkeep
+!logs_aider/memory/
+logs_aider/memory/*
+!logs_aider/memory/.gitkeep
+
+logs_cloud/*
+!logs_cloud/.gitkeep
+
+# Python & macOS metadata
+__pycache__/
+*.py[cod]
+.DS_Store

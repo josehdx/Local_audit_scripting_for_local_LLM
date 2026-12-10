@@ -63,4 +63,4 @@ fi
 cp "$OUT_FILE" "$LATEST_FILE"
 echo "[OK] Cloud audit report saved to: $OUT_FILE"
 echo "[OK] Latest cloud report updated: $LATEST_FILE"
-echo "[TIP] Web-verify findings with:   python3 \"$SCRIPT_DIR/verify_findings.py\" --approach cloud"
+echo "[TIP] Web-verify findings with:   python3 \"$SCRIPT_DIR/verify_findings.py\" --approach cloud --no-llm"

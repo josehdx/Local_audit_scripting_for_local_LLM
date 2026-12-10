@@ -1,18 +1,18 @@
-# MultiFX Oracle-Gated Audit & Telemetry Dashboard (v15)
+# MultiFX Oracle-Gated Audit & Telemetry Dashboard (v17)
 
-- **Suite Version:** `v15` | **Updated:** `2026-12-10 12:22:31` | **Git Revision:** `38c0200` (7 dirty)
+- **Suite Version:** `v17` | **Updated:** `2026-12-10 15:13:08` | **Git Revision:** `38c0200` (7 dirty)
 - **Active `TARGET_LILYGO` Coverage:** `41` files · `5,626` active lines audited (`94.6%`) · `324` dead/Banana/`#if 0` lines masked
-- **AST-Hash Cache Bank:** `84` Mode A function seeds · `4` Mode B cross-file Skeptic proofs (cumulative hits: `588` Mode A, `28` Mode B)
+- **AST-Hash Cache Bank:** `84` Mode A function seeds · `5` Mode B cross-file Skeptic proofs (cumulative hits: `672` Mode A, `32` Mode B)
 - **Canary Regression Oracle:** `PASSED (100% recall, 0 FP)`
-- **Next-Run Oracle Profile:** Mode A cap=`13200` tok (`reload=4`) · Mode B cap=`13000` tok (`reload=4`) · `freq_penalty=0.15`
-  - *Oracle Note:* Telemetry healthy — parameters within optimal window
+- **Next-Run Oracle Profile:** Mode A cap=`13200` tok (`reload=3`) · Mode B cap=`10000` tok (`reload=2`) · `freq_penalty=0.15`
+  - *Oracle Note:* Mode A single VM pressure spike (min=16%, lvl4=1) -> reload_every=3; Mode B tight RAM (min=13%, lvl4=0) -> lowered token cap & reload=2
 
 ## Primary `run-chain` Telemetry & Signal-to-Noise Scorecard
 
 | Suite | Runtime | Live vs. Cached Calls | Token Range | Throughput | Min Free RAM & Swap | Verified Output (100% Source-Gated) |
 | :--- | :---: | :---: | :---: | :---: | :--- | :--- |
-| **Mode A (`static_triage`)** | `< 5s (cached)` | `0/42` live (`42` cached) | `0` (100% cache) | `cached` | `n/a` | **4** Confirmed, `0` Escalated, `80` FP |
-| **Mode B (`adversarial`)** | `< 5s (cached)` | `0/4` live (`4` cached) | `0` (100% cache) | `cached` | `n/a` | **2** Confirmed, **0** Bench, `2` Falsified |
+| **Mode A (`static_triage`)** | `42m 23s` | `42/42` live (`0` CACHED) | `6,477`–`11,740` | `5.1` tok/s | `16%` (avg `52.5%`, L4:`1`, swap `+2857M`) | **4** Confirmed, `0` Escalated, `80` FP |
+| **Mode B (`adversarial`)** | `4m 48s` | `4/4` live (`0` CACHED) | `9,318`–`11,043` | `2.8` tok/s | `13%` (avg `50.4%`, L4:`0`, swap `+2990M`) | **2** Confirmed, **0** Bench, `2` Falsified |
 
 ## Active Actionable Findings (Post-Skeptic & C++ Source Gatekeeper)
 
