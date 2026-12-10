@@ -34,8 +34,8 @@ _SUITE_VER_FILE = os.path.join(SCRIPT_DIR, "SUITE_VERSION.txt")
 AUDIT_SUITE_VERSION = (
     open(_SUITE_VER_FILE, "r", encoding="utf-8").read().strip()
     if os.path.isfile(_SUITE_VER_FILE)
-    else "v15"
-) or "v15"
+    else "v16"
+) or "v16"
 DEFAULT_AUDIT_ROOT = os.environ.get("MULTIFX_AUDIT_ROOT", SCRIPT_DIR)
 DEFAULT_REPO_ROOT = os.environ.get("MULTIFX_REPO_ROOT", "/Users/jose/Documents/Git/MultiFX")
 DEFAULT_API_BASE = os.environ.get("LMS_API_BASE", "http://127.0.0.1:1235")

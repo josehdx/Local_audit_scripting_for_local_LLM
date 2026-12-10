@@ -860,34 +860,96 @@ def write_triage_markdown(report_path: str, meta: dict, scan_data: dict, batches
     fps = [d for d in decisions if "FALSE" in str(d.get("verdict", "")).upper()]
 
     suite_ver = meta.get("suite_version") or AUDIT_SUITE_VERSION
+    raw_mode = str(meta.get("mode") or "LIVE-MLX")
+    is_preview_mode = raw_mode in ("DRY-RUN", "SCAN-ONLY")
+
+    cached_batch_count = 0
+    cached_seed_ids = set()
+    live_prompt_sum = 0
+    live_comp_sum = 0
+    for b in batches:
+        u = b.get("usage") or {}
+        is_b_cached = bool(b.get("cache_hit") or u.get("cached"))
+        if is_b_cached:
+            cached_batch_count += 1
+            for sid in b.get("seed_ids") or []:
+                cached_seed_ids.add(sid)
+        elif not is_preview_mode:
+            live_prompt_sum += int(u.get("prompt_tokens") or 0)
+            live_comp_sum += int(u.get("completion_tokens") or 0)
+
+    total_batches = len(batches)
+    live_batch_count = max(0, total_batches - cached_batch_count)
+    total_seeds_cnt = int(scan_data.get("total_seeds") or 0)
+    cached_seed_count = len(cached_seed_ids)
+    live_seed_count = max(0, total_seeds_cnt - cached_seed_count)
+
+    if raw_mode == "LIVE-MLX" and total_batches > 0:
+        if cached_batch_count == total_batches:
+            mode_display = "AST-CACHED (100% Cache Hit — 0 LLM Calls, 0 VRAM Changes)"
+        elif cached_batch_count > 0:
+            mode_display = f"INCREMENTAL LIVE-MLX + AST-CACHE ({live_batch_count} Live / {cached_batch_count} Cached)"
+        else:
+            mode_display = "LIVE-MLX (100% Live LLM Pass)"
+    elif raw_mode.startswith("REPLAY") and total_batches > 0 and cached_batch_count == total_batches:
+        mode_display = f"{raw_mode} (from AST-CACHED Batches)"
+    else:
+        mode_display = raw_mode
+
+    cache_summary_line = (
+        f"- **Cache & Execution Summary:** `0` LLM calls (`{raw_mode}` preview)"
+        if is_preview_mode
+        else (
+            f"- **Cache & Execution Summary:** **{cached_batch_count}/{total_batches} Batches CACHED** "
+            f"(`{cached_seed_count}` seeds, `0` LLM tok) · **{live_batch_count}/{total_batches} Batches LIVE** "
+            f"(`{live_seed_count}` seeds, `{live_prompt_sum + live_comp_sum:,}` total tok)"
+        )
+    )
+
     lines = [
         f"# MultiFX LilyGO T-Display-S3 Audit Report — Mode A: Static-Analysis-Seeded Triage ({suite_ver})",
         "",
         f"- **Suite Version:** `{suite_ver}` | **Date:** {meta['date']}",
-        f"- **Mode:** `{meta['mode']}` | **Model:** `{meta['model']}`",
+        f"- **Mode:** `{mode_display}` | **Model:** `{meta['model']}`",
         f"- **Endpoint:** `{meta['api_base']}/v1` | **Stateless Target Cap:** `{meta['target_total_tokens']}` tokens/call (`< {HARD_CONTEXT_CEILING}`)",
         f"- **Repository:** `{meta['repo_root']}`",
         f"- **Rules SHA-256:** `{meta['rules_sha']}` | **Hardware Ref SHA-256:** `{meta['hw_ref_sha']}`",
         f"- **Phase 1 Deterministic Scan:** `{scan_data['files_scanned']}` files -> `{scan_data['total_seeds']}` seed hits in `{scan_data['total_slices']}` function slices (`{len(batches)}` stateless batches)",
+        cache_summary_line,
         f"- **Phase 2 Triage Summary:** **{len(confirmed)} Confirmed**, **{len(needs_xref)} Needs Cross-File Check**, **{len(fps)} False Positives Filtered**",
         "",
         "---",
         "",
         "## 1. Per-Batch Token Budget Telemetry",
         "",
-        "| Batch | Seeds | Files | Est. Prompt Tok | Actual Prompt Tok | Completion Tok | Total Tok | Within 14k Budget |",
-        "| :--- | :---: | :--- | :---: | :---: | :---: | :---: | :---: |",
+        "| Batch | Source | Seeds | Files | Est. Prompt Tok | Actual Prompt Tok | Completion Tok | Total Tok | Within 14k Budget |",
+        "| :--- | :---: | :---: | :--- | :---: | :---: | :---: | :---: | :---: |",
     ]
     for b in batches:
         u = b.get("usage") or {}
-        pt = u.get("prompt_tokens", b["budget"]["est_prompt_tokens"])
-        ct = u.get("completion_tokens", 0)
-        tt = u.get("total_tokens", pt + ct)
-        ok_str = "YES" if int(tt) <= SAFE_TOTAL_TOKEN_CAP else f"WARN ({tt})"
-        lines.append(
-            f"| `{b['batch_id']}` | {len(b['seed_ids'])} | `{', '.join(b['files'])}` | "
-            f"{b['budget']['est_prompt_tokens']} | {pt} | {ct} | **{tt}** | {ok_str} |"
-        )
+        is_b_cached = bool(b.get("cache_hit") or u.get("cached"))
+        if is_b_cached:
+            lines.append(
+                f"| `{b['batch_id']}` | **CACHED** | {len(b['seed_ids'])} | `{', '.join(b['files'])}` | "
+                f"{b['budget']['est_prompt_tokens']} | `CACHED` | `CACHED` | **CACHED (0)** | CACHED (Skip LMS) |"
+            )
+        elif is_preview_mode:
+            pt = b["budget"]["est_prompt_tokens"]
+            tt = b["budget"]["est_total_tokens"]
+            ok_str = "YES" if int(tt) <= SAFE_TOTAL_TOKEN_CAP else f"WARN ({tt})"
+            lines.append(
+                f"| `{b['batch_id']}` | `PREVIEW` | {len(b['seed_ids'])} | `{', '.join(b['files'])}` | "
+                f"{pt} | — | — | **{tt} (est)** | {ok_str} |"
+            )
+        else:
+            pt = u.get("prompt_tokens", b["budget"]["est_prompt_tokens"])
+            ct = u.get("completion_tokens", 0)
+            tt = u.get("total_tokens", pt + ct)
+            ok_str = "YES" if int(tt) <= SAFE_TOTAL_TOKEN_CAP else f"WARN ({tt})"
+            lines.append(
+                f"| `{b['batch_id']}` | `LIVE` | {len(b['seed_ids'])} | `{', '.join(b['files'])}` | "
+                f"{b['budget']['est_prompt_tokens']} | {pt} | {ct} | **{tt}** | {ok_str} |"
+            )
 
     lines.extend(["", "---", "", "## 2. Confirmed Live-Crash Bugs", ""])
     if not confirmed:
@@ -900,15 +962,22 @@ def write_triage_markdown(report_path: str, meta: dict, scan_data: dict, batches
                 f"- **[{sev}] {d.get('title')}** | `{loc}` (`{d.get('symbol')}`) | "
                 f"{d.get('trigger')} | {d.get('mechanism')} | {d.get('fix')}"
             )
+            is_d_cached = bool(d.get("cache_hit") or (d.get("seed_id") in cached_seed_ids))
+            src_badge = "CACHED" if is_d_cached else "LIVE"
             if d.get("evidence_quote"):
-                lines.append(f"  - **Rule / Seed:** `{d.get('rule_id')}` (`{d.get('seed_id')}`) | **Quote:** `{d.get('evidence_quote')}`")
+                lines.append(
+                    f"  - **Rule / Seed:** `{d.get('rule_id')}` (`{d.get('seed_id')}`) | "
+                    f"**Source:** `{src_badge}` | **Quote:** `{d.get('evidence_quote')}`"
+                )
 
     if needs_xref:
         lines.extend(["", "---", "", "## 3. Escalated for Mode B / Cross-File Verification", ""])
         for d in needs_xref:
+            is_d_cached = bool(d.get("cache_hit") or (d.get("seed_id") in cached_seed_ids))
+            c_tag = " *(CACHED)*" if is_d_cached else ""
             loc = f"{d.get('file')}:L{int(d.get('line_start') or 1):04d}-L{int(d.get('line_end') or 1):04d}"
             lines.append(
-                f"- **[UNVERIFIED] {d.get('title')}** | `{loc}` (`{d.get('rule_id')}`) -> Check: `{', '.join(d.get('cross_file_targets') or [])}`"
+                f"- **[UNVERIFIED] {d.get('title')}** | `{loc}` (`{d.get('rule_id')}`) -> Check: `{', '.join(d.get('cross_file_targets') or [])}`{c_tag}"
             )
 
     lines.extend(["", "---", "", "## 4. Filtered False Positives (Audit Trail)", ""])
@@ -916,9 +985,11 @@ def write_triage_markdown(report_path: str, meta: dict, scan_data: dict, batches
         lines.append("- None")
     else:
         for d in fps:
+            is_d_cached = bool(d.get("cache_hit") or (d.get("seed_id") in cached_seed_ids))
+            c_tag = " `[CACHED]`" if is_d_cached else ""
             loc = f"{d.get('file')}:L{int(d.get('line_start') or 1):04d}"
             lines.append(
-                f"- `{d.get('seed_id')}` (`{d.get('rule_id')}`, `{loc}` `{d.get('symbol')}`) -> "
+                f"- `{d.get('seed_id')}`{c_tag} (`{d.get('rule_id')}`, `{loc}` `{d.get('symbol')}`) -> "
                 f"**FALSE_POSITIVE** (`{d.get('fp_exemption', 'Safe guard')}`): {d.get('mechanism')}"
             )
 

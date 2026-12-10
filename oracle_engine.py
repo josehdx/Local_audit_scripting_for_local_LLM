@@ -331,6 +331,8 @@ def try_resolve_mode_a_batch_from_cache(
         raw_decisions.append(cloned)
 
     repaired = validate_fn(raw_decisions, batch, scan_data, repo_root)
+    for rd in repaired:
+        rd["cache_hit"] = True
     cache_doc["stats"]["mode_a_hits"] = int(cache_doc["stats"].get("mode_a_hits", 0)) + len(repaired)
     save_ast_cache(audit_root, cache_doc)
     synth_raw = "```json\n" + json.dumps({"decisions": raw_decisions}, indent=2) + "\n```"
@@ -503,12 +505,17 @@ def check_can_skip_lms(
 
     if mode == "adversarial":
         import adversarial_verify
+        if not seed_from or seed_from.lower() == "none":
+            return False, "Unseeded Hunter mode requires live LLM discovery"
+        try:
+            candidates = adversarial_verify.load_seeded_candidates(seed_from, audit_root)
+        except FileNotFoundError as exc:
+            return False, str(exc)
+        if len(candidates) == 0:
+            return True, "0 seeded Mode B candidates require Skeptic LLM verification"
         sk_pool = cache_doc.get("mode_b_skeptic", {})
         if not sk_pool:
             return False, "Mode B AST cache is empty"
-        if not seed_from or seed_from.lower() == "none":
-            return False, "Unseeded Hunter mode requires live LLM discovery"
-        candidates = adversarial_verify.load_seeded_candidates(seed_from, audit_root)
         skeptic_sys = "\n\n---\n\n".join(
             p for p in (docs["rules_text"], docs["hw_ref_text"], adversarial_verify.SKEPTIC_SYSTEM_INSTRUCTIONS) if p
         )
@@ -525,6 +532,60 @@ def check_can_skip_lms(
         if hits == len(candidates):
             return True, f"100% Mode B Cross-File AST-cache hit ({hits}/{len(candidates)} candidates unchanged)"
         return False, f"Partial Mode B AST-cache hit ({hits}/{len(candidates)} cached; {len(candidates) - hits} need LLM)"
+
+    if mode == "chain":
+        import static_triage
+        import adversarial_verify
+        seed_pool = cache_doc.get("mode_a_seeds", {})
+        if not seed_pool:
+            return False, "Mode A AST cache is empty"
+        only_rules = [x.strip() for x in rule_ids_csv.split(",") if x.strip()] or None
+        explicit_files = [x.strip() for x in explicit_files_csv.split(",") if x.strip()] or None
+        rules = static_triage.load_static_rules(static_triage.DEFAULT_RULES_CONFIG, only_rules=only_rules)
+        scan_data = static_triage.scan_and_slice_repository(repo_root, rules, explicit_files=explicit_files)
+        slice_map = {sl["slice_id"]: sl for sl in scan_data.get("slices", [])}
+        seeds = scan_data.get("seeds", [])
+        raw_cached_decs = []
+        hits_a = 0
+        for sd in seeds:
+            sl = slice_map.get(sd["slice_id"], {})
+            ck = compute_mode_a_seed_key(sd, sl.get("slice_text", ""), docs["rules_sha"], docs["hw_ref_sha"], model_id)
+            ent = seed_pool.get(ck)
+            if ent is not None:
+                hits_a += 1
+                raw_cached_decs.append(dict(ent.get("raw_decision") or ent.get("decision") or {}))
+        if hits_a != len(seeds):
+            return False, f"Partial Mode A AST-cache hit ({hits_a}/{len(seeds)} seeds cached; {len(seeds) - hits_a} need LLM)"
+
+        repaired_decs = static_triage.validate_and_repair_triage_decisions(
+            raw_cached_decs, {"seeds": seeds}, scan_data, repo_root
+        )
+        candidates = adversarial_verify.candidates_from_triage_decisions(repaired_decs)
+        if len(candidates) == 0:
+            return True, f"100% run-chain AST-cache hit (Mode A: {hits_a}/{len(seeds)} seeds cached, Mode B: 0 candidates)"
+
+        sk_pool = cache_doc.get("mode_b_skeptic", {})
+        if not sk_pool:
+            return False, f"Mode A 100% cached ({hits_a} seeds), but Mode B AST cache is empty ({len(candidates)} candidates need LLM)"
+        skeptic_sys = "\n\n---\n\n".join(
+            p for p in (docs["rules_text"], docs["hw_ref_text"], adversarial_verify.SKEPTIC_SYSTEM_INSTRUCTIONS) if p
+        )
+        profile = load_autotune_profile(audit_root)
+        tgt_tok = int(profile.get("mode_b_target_tokens", 13000))
+        hits_b = 0
+        for c in candidates:
+            u_prompt, _, _ = adversarial_verify.build_skeptic_prompt_for_candidate(
+                repo_root, skeptic_sys, dict(c), target_total_tokens=tgt_tok
+            )
+            ck = compute_mode_b_skeptic_key(c, u_prompt, docs["rules_sha"], docs["hw_ref_sha"], model_id)
+            if ck in sk_pool:
+                hits_b += 1
+        if hits_b == len(candidates):
+            return (
+                True,
+                f"100% run-chain AST-cache hit (Mode A: {hits_a}/{len(seeds)} seeds, Mode B: {hits_b}/{len(candidates)} candidates unchanged)",
+            )
+        return False, f"Mode A 100% cached, but Mode B needs LLM ({hits_b}/{len(candidates)} candidates cached)"
 
     return False, f"Unsupported mode: {mode}"
 
@@ -565,6 +626,7 @@ def parse_memory_log_metrics(mem_log_path: str) -> dict:
         "swap_peak_mb": round(max(used_swaps), 1) if used_swaps else 0.0,
         "swap_delta_mb": round(max(used_swaps) - used_swaps[0], 1) if len(used_swaps) >= 2 else 0.0,
         "mlx_reloads": reloads,
+        "is_cached_fastpath": ("AST-CACHE FAST-PATH" in txt),
     }
 
 
@@ -694,8 +756,16 @@ def evaluate_and_autotune(audit_root: str, repo_root: str) -> dict:
         lo, hi, _ = BOUNDS[key]
         return max(lo, min(hi, val))
 
-    # 1. Mode A Memory & OOM Oracle
-    if mem_a.get("exists") and mem_a.get("min_free_pct") is not None:
+    bfiles_a = sorted(glob.glob(os.path.join(audit_root, "logs_static_triage", "latest_batches", "batch_*.json")))
+    all_a_cached = bool(bfiles_a) and all(
+        bool(json.load(open(bf, "r", encoding="utf-8")).get("cache_hit")) for bf in bfiles_a
+    )
+    vp_b = os.path.join(audit_root, "logs_adversarial", "skeptic_verdicts_latest.json")
+    res_b = json.load(open(vp_b, "r", encoding="utf-8")).get("results", []) if os.path.isfile(vp_b) else []
+    all_b_cached = bool(res_b) and all(bool(r.get("cache_hit")) for r in res_b)
+
+    # 1. Mode A Memory & OOM Oracle (only retune from live LLM runs, never from 0-VRAM cached fast-paths)
+    if not all_a_cached and not mem_a.get("is_cached_fastpath") and mem_a.get("exists") and mem_a.get("min_free_pct") is not None:
         min_a = mem_a["min_free_pct"]
         lvl4_a = mem_a.get("pressure_lvl4", 0)
         oom_a = lms_a.get("oom_errors", 0)
@@ -710,8 +780,8 @@ def evaluate_and_autotune(audit_root: str, repo_root: str) -> dict:
             proposed["mode_a_reload_every"] = _clamp(5, "mode_a_reload_every")
             reasons.append(f"Mode A abundant RAM headroom (min={min_a}%, lvl4=0) -> reload_every=5")
 
-    # 2. Mode B Memory & OOM Oracle
-    if mem_b.get("exists") and mem_b.get("min_free_pct") is not None:
+    # 2. Mode B Memory & OOM Oracle (only retune from live LLM runs)
+    if not all_b_cached and not mem_b.get("is_cached_fastpath") and mem_b.get("exists") and mem_b.get("min_free_pct") is not None:
         min_b = mem_b["min_free_pct"]
         lvl4_b = mem_b.get("pressure_lvl4", 0)
         oom_b = lms_b.get("oom_errors", 0)
@@ -726,7 +796,10 @@ def evaluate_and_autotune(audit_root: str, repo_root: str) -> dict:
     canary = run_canary_regression_oracle(audit_root, repo_root)
     if canary["passed"]:
         proposed["oracle_verified"] = True
-        proposed["last_reason"] = "; ".join(reasons) if reasons else "Telemetry healthy — parameters within optimal window"
+        if not reasons and all_a_cached and (all_b_cached or not res_b):
+            proposed["last_reason"] = "100% AST-cache hit (0 VRAM / 0 LLM calls) — preserved prior live-LLM autotune profile"
+        else:
+            proposed["last_reason"] = "; ".join(reasons) if reasons else "Telemetry healthy — parameters within optimal window"
         save_autotune_profile(audit_root, proposed)
         return {"accepted": True, "canary": canary, "profile": proposed, "mem_a": mem_a, "mem_b": mem_b}
 
@@ -960,14 +1033,26 @@ def generate_master_dashboard(audit_root: str, repo_root: str, tune_result: dict
                 f_n = sum(1 for r in res if r.get("skeptic", {}).get("verdict") == "FALSIFIED_DISPROVEN")
                 out_label = f"**{s_n}** Confirmed, **{h_n}** Bench, `{f_n}` Falsified"
 
-        tok_range = f"`{min(toks):,}`–`{max(toks):,}`" if toks else "`0` (100% cache)"
-        tok_s = f"`{comp_toks / (dur_ms / 1000.0):.1f}` tok/s" if dur_ms > 500 and comp_toks > 0 else "`cached`"
-        ram_str = (
-            f"`{mem['min_free_pct']}%` (avg `{mem['avg_free_pct']}%`, L4:`{mem['pressure_lvl4']}`, swap `{mem['swap_delta_mb']:+.0f}M`)"
-            if mem.get("min_free_pct") is not None else "`n/a`"
+        is_full_cache = calls > 0 and cached_calls == calls
+        tok_range = f"`{min(toks):,}`–`{max(toks):,}`" if toks else "**CACHED (`0` LLM tok)**"
+        tok_s = f"`{comp_toks / (dur_ms / 1000.0):.1f}` tok/s" if dur_ms > 500 and comp_toks > 0 else "**CACHED (Skip LMS)**"
+        if is_full_cache:
+            if mem.get("min_free_pct") is not None and not mem.get("is_cached_fastpath"):
+                ram_str = f"**`0` VRAM** (prior live min `{mem['min_free_pct']}%`, L4:`{mem['pressure_lvl4']}`)"
+            else:
+                ram_str = "**`0` VRAM (AST-CACHED)**"
+            rt = "<2s (CACHED)"
+        else:
+            ram_str = (
+                f"`{mem['min_free_pct']}%` (avg `{mem['avg_free_pct']}%`, L4:`{mem['pressure_lvl4']}`, swap `{mem['swap_delta_mb']:+.0f}M`)"
+                if mem.get("min_free_pct") is not None else "`n/a`"
+            )
+            rt = _fmt_sec(mem.get("runtime_sec") or int(dur_ms / 1000))
+        call_str = (
+            f"`0/{calls}` live (**`{cached_calls}` CACHED**)"
+            if is_full_cache
+            else f"`{calls - cached_calls}/{calls}` live (`{cached_calls}` CACHED)"
         )
-        rt = _fmt_sec(mem.get("runtime_sec") or int(dur_ms / 1000))
-        call_str = f"`{calls - cached_calls}/{calls}` live (`{cached_calls}` cached)"
         return rt, call_str, tok_range, tok_s, ram_str, out_label
 
     rt_a, cl_a, tk_a, ts_a, rm_a, ol_a = summarize_json_suite("logs_static_triage", "mode_a")
@@ -1271,6 +1356,11 @@ def install_forward_compatible_hooks(audit_root: str, preflight_path: str = "") 
             'if (( NO_LMS_NEEDED == 0 )) && [[ " ${PASSTHROUGH_ARGS[*]-} " != *" --no-cache "* && "${MULTIFX_NO_CACHE:-0}" != "1" ]]; then\n'
             '  if python3 "$SCRIPT_DIR/oracle_engine.py" can-skip-lms --mode static_triage --audit-root "$AUDIT_ROOT" --repo-root "$REPO_ROOT" --model "${REQ_MODEL:-$DEFAULT_UNATTENDED_MODEL}" >/dev/null 2>&1; then\n'
             '    echo "[ORACLE AST-CACHE] 100% of Mode A function slices unchanged — skipping 9 GB LM Studio load!"\n'
+            '    _FAST_TS="$(date +%Y%m%d_%H%M%S)"\n'
+            '    printf ">>> [%s] AST-CACHE FAST-PATH (Mode A: 100%% cache hit — 0 LLM calls, LM Studio not started, VRAM untouched)\n" "$(date \"+%Y-%m-%d %H:%M:%S\")" > "$LMS_LOGS_DIR/lms_server_${_FAST_TS}_cached.log"\n'
+            '    { printf ">>> [%s] AST-CACHE FAST-PATH (Mode A: 100%% cache hit — 0 LLM calls, VRAM untouched)\n" "$(date \"+%Y-%m-%d %H:%M:%S\")"; sysctl kern.memorystatus_level kern.memorystatus_vm_pressure_level vm.swapusage 2>&1 || true; } > "$MEM_LOGS_DIR/memory_${_FAST_TS}_cached.log"\n'
+            '    [[ ! -f "$LMS_LOGS_DIR/lms_server_latest.log" ]] && cp "$LMS_LOGS_DIR/lms_server_${_FAST_TS}_cached.log" "$LMS_LOGS_DIR/lms_server_latest.log" || true\n'
+            '    [[ ! -f "$MEM_LOGS_DIR/memory_latest.log" ]] && cp "$MEM_LOGS_DIR/memory_${_FAST_TS}_cached.log" "$MEM_LOGS_DIR/memory_latest.log" || true\n'
             '    python3 "$ENGINE" --repo-root "$REPO_ROOT" --rules "$RULES_FILE" --hw-ref "$HW_REF_FILE" --model "${REQ_MODEL:-$DEFAULT_UNATTENDED_MODEL}" --out-dir "$MODE_LOGS_DIR" ${PASSTHROUGH_ARGS[@]+"${PASSTHROUGH_ARGS[@]}"}\n'
             '    exit 0\n'
             '  fi\n'
@@ -1298,6 +1388,11 @@ def install_forward_compatible_hooks(audit_root: str, preflight_path: str = "") 
             '  done\n'
             '  if python3 "$SCRIPT_DIR/oracle_engine.py" can-skip-lms --mode adversarial --seed-from "$_SEED_ARG" --audit-root "$AUDIT_ROOT" --repo-root "$REPO_ROOT" --model "${REQ_MODEL:-$DEFAULT_UNATTENDED_MODEL}" >/dev/null 2>&1; then\n'
             '    echo "[ORACLE AST-CACHE] 100% of Mode B cross-file slices unchanged — skipping 9 GB LM Studio load!"\n'
+            '    _FAST_TS="$(date +%Y%m%d_%H%M%S)"\n'
+            '    printf ">>> [%s] AST-CACHE FAST-PATH (Mode B: 100%% cache hit — 0 LLM calls, LM Studio not started, VRAM untouched)\n" "$(date \"+%Y-%m-%d %H:%M:%S\")" > "$LMS_LOGS_DIR/lms_server_${_FAST_TS}_cached.log"\n'
+            '    { printf ">>> [%s] AST-CACHE FAST-PATH (Mode B: 100%% cache hit — 0 LLM calls, VRAM untouched)\n" "$(date \"+%Y-%m-%d %H:%M:%S\")"; sysctl kern.memorystatus_level kern.memorystatus_vm_pressure_level vm.swapusage 2>&1 || true; } > "$MEM_LOGS_DIR/memory_${_FAST_TS}_cached.log"\n'
+            '    [[ ! -f "$LMS_LOGS_DIR/lms_server_latest.log" ]] && cp "$LMS_LOGS_DIR/lms_server_${_FAST_TS}_cached.log" "$LMS_LOGS_DIR/lms_server_latest.log" || true\n'
+            '    [[ ! -f "$MEM_LOGS_DIR/memory_latest.log" ]] && cp "$MEM_LOGS_DIR/memory_${_FAST_TS}_cached.log" "$MEM_LOGS_DIR/memory_latest.log" || true\n'
             '    python3 "$ENGINE" --repo-root "$REPO_ROOT" --audit-root "$AUDIT_ROOT" --rules "$RULES_FILE" --hw-ref "$HW_REF_FILE" --model "${REQ_MODEL:-$DEFAULT_UNATTENDED_MODEL}" --out-dir "$MODE_LOGS_DIR" ${PASSTHROUGH_ARGS[@]+"${PASSTHROUGH_ARGS[@]}"}\n'
             '    exit 0\n'
             '  fi\n'
@@ -1379,7 +1474,7 @@ def main():
     ap.add_argument("--audit-root", default=DEFAULT_AUDIT_ROOT)
     ap.add_argument("--repo-root", default=DEFAULT_REPO_ROOT)
     ap.add_argument("--preflight-script", default="", help="Optional path to audit_preflight.sh for install-hooks")
-    ap.add_argument("--mode", choices=["static_triage", "adversarial"], default="static_triage")
+    ap.add_argument("--mode", choices=["static_triage", "adversarial", "chain"], default="static_triage")
     ap.add_argument("--seed-from", default="static_triage")
     ap.add_argument("--model", default=DEFAULT_MODEL_ID)
     ap.add_argument("--candidate", default="", help="Candidate static_audit_rules.json path for gate-rules")

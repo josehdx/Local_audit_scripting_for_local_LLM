@@ -503,7 +503,7 @@ def main():
     context_rules = "\n\n".join(x for x in (rules_txt, hw_txt) if x)
 
     suite_ver_p = os.path.join(SCRIPT_DIR, "SUITE_VERSION.txt")
-    suite_ver = open(suite_ver_p, "r", encoding="utf-8").read().strip() if os.path.isfile(suite_ver_p) else "v15"
+    suite_ver = open(suite_ver_p, "r", encoding="utf-8").read().strip() if os.path.isfile(suite_ver_p) else "v16"
     lines = [
         f"# MultiFX Web-Verified Audit Report ({args.approach} — {suite_ver})",
         "",

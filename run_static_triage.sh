@@ -124,6 +124,13 @@ fi
 if (( NO_LMS_NEEDED == 0 )) && [[ " ${PASSTHROUGH_ARGS[*]-} " != *" --no-cache "* && "${MULTIFX_NO_CACHE:-0}" != "1" ]]; then
   if python3 "$SCRIPT_DIR/oracle_engine.py" can-skip-lms --mode static_triage --audit-root "$AUDIT_ROOT" --repo-root "$REPO_ROOT" --model "${REQ_MODEL:-$DEFAULT_UNATTENDED_MODEL}" >/dev/null 2>&1; then
     echo "[ORACLE AST-CACHE] 100% of Mode A function slices unchanged — skipping 9 GB LM Studio load!"
+    _FAST_TS="$(date +%Y%m%d_%H%M%S)"
+    printf ">>> [%s] AST-CACHE FAST-PATH (Mode A: 100%% cache hit — 0 LLM calls, LM Studio not started, VRAM untouched)
+" "$(date "+%Y-%m-%d %H:%M:%S")" > "$LMS_LOGS_DIR/lms_server_${_FAST_TS}_cached.log"
+    { printf ">>> [%s] AST-CACHE FAST-PATH (Mode A: 100%% cache hit — 0 LLM calls, VRAM untouched)
+" "$(date "+%Y-%m-%d %H:%M:%S")"; sysctl kern.memorystatus_level kern.memorystatus_vm_pressure_level vm.swapusage 2>&1 || true; } > "$MEM_LOGS_DIR/memory_${_FAST_TS}_cached.log"
+    [[ ! -f "$LMS_LOGS_DIR/lms_server_latest.log" ]] && cp "$LMS_LOGS_DIR/lms_server_${_FAST_TS}_cached.log" "$LMS_LOGS_DIR/lms_server_latest.log" || true
+    [[ ! -f "$MEM_LOGS_DIR/memory_latest.log" ]] && cp "$MEM_LOGS_DIR/memory_${_FAST_TS}_cached.log" "$MEM_LOGS_DIR/memory_latest.log" || true
     python3 "$ENGINE" --repo-root "$REPO_ROOT" --rules "$RULES_FILE" --hw-ref "$HW_REF_FILE" --model "${REQ_MODEL:-$DEFAULT_UNATTENDED_MODEL}" --out-dir "$MODE_LOGS_DIR" ${PASSTHROUGH_ARGS[@]+"${PASSTHROUGH_ARGS[@]}"}
     exit 0
   fi

@@ -148,6 +148,54 @@ Return ONLY valid JSON (inside ```json ... ```):
 ```"""
 
 
+def _dedup_and_number_candidates(candidates: list[dict]) -> list[dict]:
+    deduped = []
+    seen_keys = set()
+    bad_ph_re = re.compile(r"live-rig trigger|exact esp32-s3|unverified\s*[—-]\s*needs cross-file|^none$", re.I)
+    for c in candidates:
+        if c.get("candidate_id"):
+            deduped.append(c)
+            continue
+        if bad_ph_re.search(str(c.get("claimed_trigger") or "").strip()):
+            c["claimed_trigger"] = f"Runtime call to {c.get('symbol') or c.get('file')}"
+        if bad_ph_re.search(str(c.get("claimed_mechanism") or "").strip()):
+            c["claimed_mechanism"] = c.get("title") or "Requires cross-file guard verification"
+        fam = str(c.get("rule_id") or "")
+        if fam in ("MFX-PWR-001", "MFX-SLEEP-001") and c.get("symbol") in ("turnScreenOff", "turnScreenOn"):
+            fam = "MFX-SCREEN-RAIL"
+        dkey = (c.get("file", ""), c.get("symbol", ""), fam, int(c.get("line_start") or 1) // 25)
+        if dkey in seen_keys:
+            continue
+        seen_keys.add(dkey)
+        deduped.append(c)
+    for idx, c in enumerate(deduped, 1):
+        c["candidate_id"] = c.get("candidate_id") or f"CAND-{idx:03d}"
+    return deduped
+
+
+def candidates_from_triage_decisions(decisions: list[dict]) -> list[dict]:
+    raw_cands = []
+    for d in decisions:
+        v = str(d.get("verdict", "")).upper()
+        if v in ("CONFIRMED", "NEEDS_CROSS_FILE_CHECK"):
+            raw_cands.append({
+                "rule_id": d.get("rule_id", "MFX-STATIC-SEED"),
+                "claimed_severity": d.get("severity") if d.get("severity") not in ("NONE", "", None) else "P2-Risk",
+                "title": d.get("title", "Static triage candidate"),
+                "file": d.get("file", ""),
+                "line_start": int(d.get("line_start") or 1),
+                "line_end": int(d.get("line_end") or d.get("line_start") or 1),
+                "symbol": d.get("symbol", ""),
+                "evidence_quote": d.get("evidence_quote", ""),
+                "claimed_trigger": d.get("trigger", ""),
+                "claimed_mechanism": d.get("mechanism", ""),
+                "proposed_fix": d.get("fix", ""),
+                "falsification_targets": d.get("cross_file_targets") or [d.get("symbol", "")],
+                "origin": f"ModeA:{d.get('seed_id', '')}",
+            })
+    return _dedup_and_number_candidates(raw_cands)
+
+
 def load_seeded_candidates(seed_source: str, audit_root: str):
     """
     Imports candidate findings from:
@@ -170,24 +218,7 @@ def load_seeded_candidates(seed_source: str, audit_root: str):
         doc = json.load(open(path, "r", encoding="utf-8"))
         if "candidates" in doc:
             return doc["candidates"]
-        for d in doc.get("decisions", []):
-            v = str(d.get("verdict", "")).upper()
-            if v in ("CONFIRMED", "NEEDS_CROSS_FILE_CHECK"):
-                candidates.append({
-                    "rule_id": d.get("rule_id", "MFX-STATIC-SEED"),
-                    "claimed_severity": d.get("severity") if d.get("severity") not in ("NONE", "", None) else "P2-Risk",
-                    "title": d.get("title", "Static triage candidate"),
-                    "file": d.get("file", ""),
-                    "line_start": int(d.get("line_start") or 1),
-                    "line_end": int(d.get("line_end") or d.get("line_start") or 1),
-                    "symbol": d.get("symbol", ""),
-                    "evidence_quote": d.get("evidence_quote", ""),
-                    "claimed_trigger": d.get("trigger", ""),
-                    "claimed_mechanism": d.get("mechanism", ""),
-                    "proposed_fix": d.get("fix", ""),
-                    "falsification_targets": d.get("cross_file_targets") or [d.get("symbol", "")],
-                    "origin": f"ModeA:{d.get('seed_id', '')}",
-                })
+        return candidates_from_triage_decisions(doc.get("decisions", []))
     else:
         # Parse Markdown findings (supports bracketed, unbracketed **P0-Crash**, Rich • multi-line bullets, & loop dedup)
         text = open(path, "r", encoding="utf-8", errors="replace").read()
@@ -218,28 +249,7 @@ def load_seeded_candidates(seed_source: str, audit_root: str):
                 "origin": f"{os.path.basename(path)}:Stage_{item['stage']}",
             })
 
-    deduped = []
-    seen_keys = set()
-    bad_ph_re = re.compile(r"live-rig trigger|exact esp32-s3|unverified\s*[—-]\s*needs cross-file|^none$", re.I)
-    for c in candidates:
-        if c.get("candidate_id"):
-            deduped.append(c)
-            continue
-        if bad_ph_re.search(str(c.get("claimed_trigger") or "").strip()):
-            c["claimed_trigger"] = f"Runtime call to {c.get('symbol') or c.get('file')}"
-        if bad_ph_re.search(str(c.get("claimed_mechanism") or "").strip()):
-            c["claimed_mechanism"] = c.get("title") or "Requires cross-file guard verification"
-        fam = str(c.get("rule_id") or "")
-        if fam in ("MFX-PWR-001", "MFX-SLEEP-001") and c.get("symbol") in ("turnScreenOff", "turnScreenOn"):
-            fam = "MFX-SCREEN-RAIL"
-        dkey = (c.get("file", ""), c.get("symbol", ""), fam, int(c.get("line_start") or 1) // 25)
-        if dkey in seen_keys:
-            continue
-        seen_keys.add(dkey)
-        deduped.append(c)
-    for idx, c in enumerate(deduped, 1):
-        c["candidate_id"] = c.get("candidate_id") or f"CAND-{idx:03d}"
-    return deduped
+    return _dedup_and_number_candidates(candidates)
 
 
 def build_hunter_chunks(repo_root: str, hunter_sys_prompt: str, explicit_files=None, max_completion_tokens: int = 1400, target_total_tokens: int = 13200):
@@ -616,14 +626,51 @@ def write_adversarial_markdown(report_path: str, meta: dict, hunter_chunks, eval
     falsified = [e for e in evaluated if e["skeptic"]["verdict"] == "FALSIFIED_DISPROVEN"]
 
     suite_ver = meta.get("suite_version") or AUDIT_SUITE_VERSION
+    raw_mode = str(meta.get("mode") or "LIVE-MLX")
+    is_preview_mode = raw_mode == "DRY-RUN"
+
+    cached_sk_count = 0
+    live_sk_tok_sum = 0
+    for item in evaluated:
+        u = item.get("usage") or {}
+        if bool(item.get("cache_hit") or u.get("cached")):
+            cached_sk_count += 1
+        elif not is_preview_mode:
+            live_sk_tok_sum += int(u.get("total_tokens") or 0)
+
+    total_sk = len(evaluated)
+    live_sk_count = max(0, total_sk - cached_sk_count)
+
+    if raw_mode == "LIVE-MLX":
+        if len(hunter_chunks) == 0 and (total_sk == 0 or cached_sk_count == total_sk):
+            mode_display = "AST-CACHED (100% Cache Hit — 0 LLM Calls, 0 VRAM Changes)"
+        elif cached_sk_count > 0:
+            mode_display = f"INCREMENTAL LIVE-MLX + AST-CACHE ({live_sk_count} Live / {cached_sk_count} Cached)"
+        else:
+            mode_display = "LIVE-MLX (100% Live LLM Pass)"
+    elif raw_mode.startswith("REPLAY") and total_sk > 0 and cached_sk_count == total_sk:
+        mode_display = f"{raw_mode} (from AST-CACHED Verdicts)"
+    else:
+        mode_display = raw_mode
+
+    cache_summary_line = (
+        "- **Cache & Execution Summary:** `0` LLM calls (`DRY-RUN` preview)"
+        if is_preview_mode
+        else (
+            f"- **Cache & Execution Summary:** **{cached_sk_count}/{total_sk} Skeptic Calls CACHED** "
+            f"(`0` LLM tok) · **{live_sk_count}/{total_sk} Skeptic Calls LIVE** (`{live_sk_tok_sum:,}` total tok)"
+        )
+    )
+
     lines = [
         f"# MultiFX LilyGO T-Display-S3 Audit Report — Mode B: Adversarial Verification ({suite_ver} — Hunter vs. Skeptic)",
         "",
         f"- **Suite Version:** `{suite_ver}` | **Date:** {meta['date']}",
-        f"- **Mode:** `{meta['mode']}` | **Pass Mode:** `{meta['pass_mode']}` | **Seed Source:** `{meta['seed_from']}`",
+        f"- **Mode:** `{mode_display}` | **Pass Mode:** `{meta['pass_mode']}` | **Seed Source:** `{meta['seed_from']}`",
         f"- **Hunter Model:** `{meta['hunter_model']}` | **Skeptic Model (Fresh Context):** `{meta['skeptic_model']}`",
         f"- **Stateless Budget Cap:** `{meta['target_total_tokens']}` tokens/call (`< {HARD_CONTEXT_CEILING}`)",
         f"- **Repository:** `{meta['repo_root']}` (Rules `{meta['rules_sha']}`, HW Ref `{meta['hw_ref_sha']}`)",
+        cache_summary_line,
         f"- **Adversarial Scorecard:** `{len(evaluated)}` Candidates Tested -> "
         f"**{len(survived)} Survived/Confirmed**, **{len(falsified)} Falsified (Disproven)**, **{len(hw_test)} Needs Hardware Test**",
         "",
@@ -638,6 +685,8 @@ def write_adversarial_markdown(report_path: str, meta: dict, hunter_chunks, eval
         for item in survived:
             c = item["candidate"]
             s = item["skeptic"]
+            u = item.get("usage") or {}
+            is_e_cached = bool(item.get("cache_hit") or u.get("cached"))
             fsev = s.get("final_severity") or c.get("claimed_severity") or "P2-Risk"
             loc = f"{c.get('file')}:L{int(c.get('line_start') or 1):04d}-L{int(c.get('line_end') or 1):04d}"
             badge = f"{fsev}" + (f" (downgraded from {c.get('claimed_severity')})" if s["verdict"] == "DOWNGRADED" else "")
@@ -645,17 +694,23 @@ def write_adversarial_markdown(report_path: str, meta: dict, hunter_chunks, eval
                 f"- **[{badge}] {c.get('title')}** | `{loc}` (`{c.get('symbol')}`) | "
                 f"{c.get('claimed_trigger')} | {s.get('disproof_or_proof_summary')} | {s.get('final_fix') or c.get('proposed_fix')}"
             )
+            tok_meta = (
+                "**Skeptic Source:** `CACHED (AST-verified, 0 LLM tok)`"
+                if is_e_cached
+                else f"**Skeptic Tokens:** `{u.get('total_tokens', item['budget']['est_total_tokens'])}` (`LIVE`)"
+            )
             lines.append(
-                f"  - **Candidate ID:** `{c.get('candidate_id')}` | **Skeptic Confidence:** `{s.get('confidence')}` | "
-                f"**Skeptic Tokens:** `{item.get('usage', {}).get('total_tokens', item['budget']['est_total_tokens'])}`"
+                f"  - **Candidate ID:** `{c.get('candidate_id')}` | **Skeptic Confidence:** `{s.get('confidence')}` | {tok_meta}"
             )
 
     if hw_test:
         lines.extend(["", "---", "", "## 2. Needs Physical Bench / Hardware Verification", ""])
         for item in hw_test:
             c, s = item["candidate"], item["skeptic"]
+            u = item.get("usage") or {}
+            c_tag = " *(CACHED)*" if bool(item.get("cache_hit") or u.get("cached")) else ""
             loc = f"{c.get('file')}:L{int(c.get('line_start') or 1):04d}"
-            lines.append(f"- **[{c.get('claimed_severity')}] {c.get('title')}** (`{loc}`): {s.get('disproof_or_proof_summary')}")
+            lines.append(f"- **[{c.get('claimed_severity')}] {c.get('title')}** (`{loc}`){c_tag}: {s.get('disproof_or_proof_summary')}")
 
     lines.extend(["", "---", "", "## 3. Falsified / Disproven Claims (Eliminated False Positives)", ""])
     if not falsified:
@@ -663,9 +718,11 @@ def write_adversarial_markdown(report_path: str, meta: dict, hunter_chunks, eval
     else:
         for item in falsified:
             c, s = item["candidate"], item["skeptic"]
+            u = item.get("usage") or {}
+            c_tag = " `[CACHED]`" if bool(item.get("cache_hit") or u.get("cached")) else ""
             loc = f"{c.get('file')}:L{int(c.get('line_start') or 1):04d}"
             lines.append(
-                f"- ~~`{c.get('candidate_id')}` [{c.get('claimed_severity')}] {c.get('title')} (`{loc}`)~~ -> "
+                f"- ~~`{c.get('candidate_id')}` [{c.get('claimed_severity')}] {c.get('title')} (`{loc}`)~~{c_tag} -> "
                 f"**FALSIFIED** (`{s.get('fp_rule_applied', 'Guard proven')}`): {s.get('disproof_or_proof_summary')}"
             )
 
@@ -675,22 +732,37 @@ def write_adversarial_markdown(report_path: str, meta: dict, hunter_chunks, eval
         "",
         "## 4. Stateless Per-Call Token Budget Telemetry",
         "",
-        "| Pass & Call ID | Target | Est. Prompt Tok | Actual Total Tok | Within 14k Cap |",
-        "| :--- | :--- | :---: | :---: | :---: |",
+        "| Pass & Call ID | Source | Target | Est. Prompt Tok | Actual Total Tok | Within 14k Cap |",
+        "| :--- | :---: | :--- | :---: | :---: | :---: |",
     ])
     for ch in hunter_chunks:
+        src_lbl = "`PREVIEW`" if is_preview_mode else "`LIVE`"
         tt = (ch.get("usage") or {}).get("total_tokens", ch["budget"]["est_total_tokens"])
         lines.append(
-            f"| `Hunter:{ch['chunk_id']}` | `{ch['file']}:{ch['line_start']}-{ch['line_end']}` | "
+            f"| `Hunter:{ch['chunk_id']}` | {src_lbl} | `{ch['file']}:{ch['line_start']}-{ch['line_end']}` | "
             f"{ch['budget']['est_prompt_tokens']} | **{tt}** | {'YES' if int(tt) <= SAFE_TOTAL_TOKEN_CAP else 'WARN'} |"
         )
     for item in evaluated:
         c = item["candidate"]
-        tt = (item.get("usage") or {}).get("total_tokens", item["budget"]["est_total_tokens"])
-        lines.append(
-            f"| `Skeptic:{c['candidate_id']}` | `{c.get('file')}:L{c.get('line_start')}` (+{item.get('xref_count', 0)} xref) | "
-            f"{item['budget']['est_prompt_tokens']} | **{tt}** | {'YES' if int(tt) <= SAFE_TOTAL_TOKEN_CAP else 'WARN'} |"
-        )
+        u = item.get("usage") or {}
+        is_e_cached = bool(item.get("cache_hit") or u.get("cached"))
+        if is_e_cached:
+            lines.append(
+                f"| `Skeptic:{c['candidate_id']}` | **CACHED** | `{c.get('file')}:L{c.get('line_start')}` (+{item.get('xref_count', 0)} xref) | "
+                f"{item['budget']['est_prompt_tokens']} | **CACHED (0)** | CACHED (Skip LMS) |"
+            )
+        elif is_preview_mode:
+            tt = item["budget"]["est_total_tokens"]
+            lines.append(
+                f"| `Skeptic:{c['candidate_id']}` | `PREVIEW` | `{c.get('file')}:L{c.get('line_start')}` (+{item.get('xref_count', 0)} xref) | "
+                f"{item['budget']['est_prompt_tokens']} | **{tt} (est)** | {'YES' if int(tt) <= SAFE_TOTAL_TOKEN_CAP else 'WARN'} |"
+            )
+        else:
+            tt = u.get("total_tokens", item["budget"]["est_total_tokens"])
+            lines.append(
+                f"| `Skeptic:{c['candidate_id']}` | `LIVE` | `{c.get('file')}:L{c.get('line_start')}` (+{item.get('xref_count', 0)} xref) | "
+                f"{item['budget']['est_prompt_tokens']} | **{tt}** | {'YES' if int(tt) <= SAFE_TOTAL_TOKEN_CAP else 'WARN'} |"
+            )
 
     os.makedirs(os.path.dirname(os.path.abspath(report_path)), exist_ok=True)
     with open(report_path, "w", encoding="utf-8") as f:

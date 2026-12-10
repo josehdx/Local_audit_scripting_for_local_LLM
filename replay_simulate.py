@@ -78,10 +78,14 @@ def main():
             parsed = extract_json_payload(raw_resp)
             raw_list = static_triage.normalize_parsed_triage_decisions(parsed, bdoc.get("seed_ids", []))
             batch_stub = {"seeds": [seed_by_id[sid] for sid in bdoc.get("seed_ids", []) if sid in seed_by_id]}
+            is_b_cached = bool(bdoc.get("cache_hit") or (bdoc.get("usage") or {}).get("cached"))
             repaired = static_triage.validate_and_repair_triage_decisions(raw_list, batch_stub, scan_data, args.repo_root)
+            for rd in repaired:
+                rd["cache_hit"] = is_b_cached
             new_decisions.extend(repaired)
             batch_meta_list.append({
                 "batch_id": bdoc.get("batch_id", os.path.basename(bf).replace(".json", "")),
+                "cache_hit": is_b_cached,
                 "seed_ids": bdoc.get("seed_ids", []),
                 "files": bdoc.get("files", []),
                 "budget": bdoc.get("budget", {"est_prompt_tokens": 0}),
@@ -141,8 +145,10 @@ def main():
                 before_surv.append(cand["candidate_id"])
             s_verdict = extract_json_payload(sdoc["raw_response"])
             cand, s_verdict = adversarial_verify.verify_and_finalize_skeptic_verdict(cand, s_verdict, repo_idx)
+            is_s_cached = bool(sdoc.get("cache_hit") or (sdoc.get("usage") or {}).get("cached"))
             evaluated_recs.append({
                 "candidate": cand,
+                "cache_hit": is_s_cached,
                 "budget": sdoc.get("budget", {"est_prompt_tokens": 0, "est_total_tokens": 0}),
                 "xref_count": sdoc.get("xref_count", 0),
                 "usage": sdoc.get("usage", {}),

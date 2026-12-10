@@ -1,0 +1,11 @@
+{
+  "schema_version": "1.0.0",
+  "oracle_verified": true,
+  "mode_a_target_tokens": 13200,
+  "mode_b_target_tokens": 13000,
+  "mode_a_reload_every": 4,
+  "mode_b_reload_every": 4,
+  "frequency_penalty": 0.15,
+  "last_reason": "Telemetry healthy \u2014 parameters within optimal window",
+  "updated_at": "2026-12-10 12:22:31"
+}
