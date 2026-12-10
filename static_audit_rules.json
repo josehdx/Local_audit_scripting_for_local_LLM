@@ -1,5 +1,5 @@
 {
-  "version": "13.0.0",
+  "version": "15.0.0",
   "target": "lilygo-t-display-s3 (TARGET_LILYGO)",
   "notes": "Deterministic Phase-1 seed rules for static_triage.py. Edit regexes or add rules here; inactive #ifdef TARGET_BANANA and #if 0 blocks are masked automatically before matching.",
   "rules": [

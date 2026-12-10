@@ -24,7 +24,7 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 if SCRIPT_DIR not in sys.path:
     sys.path.insert(0, SCRIPT_DIR)
 
-from audit_common import DEFAULT_AUDIT_ROOT, DEFAULT_REPO_ROOT, extract_json_payload
+from audit_common import AUDIT_SUITE_VERSION, DEFAULT_AUDIT_ROOT, DEFAULT_REPO_ROOT, extract_json_payload
 from audit_source_verifier import RepoTruthIndex, filter_stage_markdown_with_repo
 import static_triage
 import adversarial_verify
@@ -57,7 +57,7 @@ def main():
     t0 = time.time()
     repo_idx = RepoTruthIndex(args.repo_root)
     now_str = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    summary = {}
+    summary = {"suite_version": AUDIT_SUITE_VERSION}
 
     # 1. Replay Mode A (Static Triage)
     seeds_p = os.path.join(args.audit_root, "logs_static_triage", "static_seeds_latest.json")
@@ -76,7 +76,7 @@ def main():
             bdoc = json.load(open(bf, "r", encoding="utf-8"))
             raw_resp = bdoc.get("raw_response", "")
             parsed = extract_json_payload(raw_resp)
-            raw_list = parsed.get("decisions", parsed) if isinstance(parsed, dict) else parsed
+            raw_list = static_triage.normalize_parsed_triage_decisions(parsed, bdoc.get("seed_ids", []))
             batch_stub = {"seeds": [seed_by_id[sid] for sid in bdoc.get("seed_ids", []) if sid in seed_by_id]}
             repaired = static_triage.validate_and_repair_triage_decisions(raw_list, batch_stub, scan_data, args.repo_root)
             new_decisions.extend(repaired)
@@ -104,11 +104,13 @@ def main():
         }
         if args.write_reports and os.path.isfile(old_triage_p):
             tdoc = json.load(open(old_triage_p, "r", encoding="utf-8"))
+            tdoc["suite_version"] = AUDIT_SUITE_VERSION
             tdoc["decisions"] = new_decisions
             json.dump(tdoc, open(old_triage_p, "w", encoding="utf-8"), indent=2)
             md_meta = {
+                "suite_version": AUDIT_SUITE_VERSION,
                 "date": now_str,
-                "mode": "REPLAY-V14",
+                "mode": f"REPLAY-{AUDIT_SUITE_VERSION.upper()}",
                 "model": tdoc.get("model", "qwen2.5-coder-14b-instruct-mlx"),
                 "api_base": "http://127.0.0.1:1235",
                 "target_total_tokens": 13200,
@@ -170,11 +172,13 @@ def main():
         if args.write_reports:
             v_latest_p = os.path.join(args.audit_root, "logs_adversarial", "skeptic_verdicts_latest.json")
             v_doc = json.load(open(v_latest_p, "r", encoding="utf-8")) if os.path.isfile(v_latest_p) else {}
+            v_doc["suite_version"] = AUDIT_SUITE_VERSION
             v_doc["results"] = evaluated_recs
             json.dump(v_doc, open(v_latest_p, "w", encoding="utf-8"), indent=2)
             adv_meta = {
+                "suite_version": AUDIT_SUITE_VERSION,
                 "date": now_str,
-                "mode": "REPLAY-V14",
+                "mode": f"REPLAY-{AUDIT_SUITE_VERSION.upper()}",
                 "pass_mode": "both",
                 "seed_from": v_doc.get("seed_from", "static_triage"),
                 "hunter_model": v_doc.get("hunter_model", "qwen2.5-coder-14b-instruct-mlx"),
@@ -220,7 +224,7 @@ def main():
         if args.write_reports and rebuilt_chunks:
             out_md = os.path.join(args.audit_root, "logs_pipeline", "full_audit_report_latest.md")
             with open(out_md, "w", encoding="utf-8") as f:
-                f.write("# MultiFX LilyGO T-Display-S3 Full Local Audit Report (Pipeline v14 — Source-Verified)\n\n---\n")
+                f.write(f"# MultiFX LilyGO T-Display-S3 Full Local Audit Report (Pipeline {AUDIT_SUITE_VERSION} — Source-Verified)\n\n- **Suite Version:** `{AUDIT_SUITE_VERSION}`\n\n---\n")
                 for st, sdoc, clean_md in rebuilt_chunks:
                     f.write(f"\n## Stage {st}\n\n- **Targets:** `{', '.join(sdoc.get('files') or [])}`\n\n{clean_md}\n\n---\n")
 
@@ -229,7 +233,7 @@ def main():
     aider_files = sorted(glob.glob(os.path.join(aider_dir, "aider_stage_*.md")))
     if aider_files:
         before_aid, after_aid, dropped_aid = [], [], []
-        combined_parts = ["# MultiFX LilyGO T-Display-S3 Consolidated Aider Audit Report (v14 — Source-Verified)\n\n---"]
+        combined_parts = [f"# MultiFX LilyGO T-Display-S3 Consolidated Aider Audit Report ({AUDIT_SUITE_VERSION} — Source-Verified)\n\n- **Suite Version:** `{AUDIT_SUITE_VERSION}`\n\n---"]
         for af in aider_files:
             raw_md = open(af, "r", encoding="utf-8", errors="replace").read()
             before_aid.extend(count_md_bugs(raw_md))

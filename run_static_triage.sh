@@ -115,6 +115,19 @@ fi
 
 mkdir -p "$MODE_LOGS_DIR/runs" "$MODE_LOGS_DIR/latest_batches" "$LMS_LOGS_DIR" "$MEM_LOGS_DIR"
 
+# [ORACLE-ENGINE-HOOK] ModeA-BashFastCache
+if [[ -f "$AUDIT_ROOT/.oracle_state/autotune_profile.env" ]]; then
+  # shellcheck disable=SC1090
+  source "$AUDIT_ROOT/.oracle_state/autotune_profile.env" 2>/dev/null || true
+  RELOAD_EVERY="${LMS_RELOAD_EVERY:-${ORACLE_MODE_A_RELOAD_EVERY:-$RELOAD_EVERY}}"
+fi
+if (( NO_LMS_NEEDED == 0 )) && [[ " ${PASSTHROUGH_ARGS[*]-} " != *" --no-cache "* && "${MULTIFX_NO_CACHE:-0}" != "1" ]]; then
+  if python3 "$SCRIPT_DIR/oracle_engine.py" can-skip-lms --mode static_triage --audit-root "$AUDIT_ROOT" --repo-root "$REPO_ROOT" --model "${REQ_MODEL:-$DEFAULT_UNATTENDED_MODEL}" >/dev/null 2>&1; then
+    echo "[ORACLE AST-CACHE] 100% of Mode A function slices unchanged — skipping 9 GB LM Studio load!"
+    python3 "$ENGINE" --repo-root "$REPO_ROOT" --rules "$RULES_FILE" --hw-ref "$HW_REF_FILE" --model "${REQ_MODEL:-$DEFAULT_UNATTENDED_MODEL}" --out-dir "$MODE_LOGS_DIR" ${PASSTHROUGH_ARGS[@]+"${PASSTHROUGH_ARGS[@]}"}
+    exit 0
+  fi
+fi
 # Fast path: --scan-only / --dry-run / --fixture require zero LM Studio daemon startup
 if (( NO_LMS_NEEDED == 1 )); then
   python3 "$ENGINE" \
@@ -295,7 +308,8 @@ start_auto_preflight
 
 WIRED_MB="$(sysctl -n iogpu.wired_limit_mb 2>/dev/null || echo 0)"
 echo "------------------------------------------------------------"
-echo "[Mode A: Static-Seeded Triage] Wired VRAM limit: ${WIRED_MB} MB"
+SUITE_VER="$(cat "$SCRIPT_DIR/SUITE_VERSION.txt" 2>/dev/null || echo v15)"
+echo "[Mode A: Static-Seeded Triage (${SUITE_VER})] Wired VRAM limit: ${WIRED_MB} MB"
 echo "------------------------------------------------------------"
 
 SELECTED_KEY=""
@@ -445,7 +459,7 @@ else
   sleep 1
 fi
 
-log_mem_marker "START Mode A static_triage.py"
+log_mem_marker "START Mode A static_triage.py [${SUITE_VER:-v15}]"
 python3 "$ENGINE" \
   --repo-root "$REPO_ROOT" \
   --rules "$RULES_FILE" \

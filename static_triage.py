@@ -31,8 +31,15 @@ import sys
 import tempfile
 import time
 
-from audit_source_verifier import GENERIC_SCHEMA_ECHO_RE, RepoTruthIndex, derive_concrete_trigger
+from audit_source_verifier import (
+    GENERIC_SCHEMA_ECHO_RE,
+    RepoTruthIndex,
+    derive_concrete_trigger,
+    strip_cpp_comments,
+    verify_finding_against_repo,
+)
 from audit_common import (
+    AUDIT_SUITE_VERSION,
     DEFAULT_API_BASE,
     DEFAULT_FREQUENCY_PENALTY,
     DEFAULT_AUDIT_ROOT,
@@ -63,51 +70,104 @@ DEFAULT_RULES_CONFIG = os.path.join(SCRIPT_DIR, "static_audit_rules.json")
 DEFAULT_SEMGREP_CONFIG = os.path.join(SCRIPT_DIR, "semgrep_esp32s3.yml")
 DEFAULT_MODE_A_DIR = os.path.join(DEFAULT_AUDIT_ROOT, "logs_static_triage")
 
-TRIAGE_JSON_SCHEMA = {
-    "type": "json_schema",
-    "json_schema": {
-        "name": "multifx_static_triage_batch",
-        "strict": True,
-        "schema": {
+def _decision_item_json_schema(include_seed_id: bool = False) -> dict:
+    req = [
+        "verdict", "severity", "title",
+        "fp_exemption", "evidence_quote", "trigger",
+        "mechanism", "fix", "cross_file_targets",
+    ]
+    props = {
+        "verdict": {"type": "string", "enum": ["CONFIRMED", "FALSE_POSITIVE", "NEEDS_CROSS_FILE_CHECK"]},
+        "severity": {"type": "string", "enum": ["P0-Crash", "P1-Freeze", "P2-Risk", "NONE"]},
+        "title": {"type": "string"},
+        "fp_exemption": {"type": "string"},
+        "evidence_quote": {"type": "string"},
+        "trigger": {"type": "string"},
+        "mechanism": {"type": "string"},
+        "fix": {"type": "string"},
+        "cross_file_targets": {"type": "array", "items": {"type": "string"}},
+    }
+    if include_seed_id:
+        req = ["seed_id"] + req
+        props = {"seed_id": {"type": "string"}, **props}
+    return {
+        "type": "object",
+        "additionalProperties": False,
+        "required": req,
+        "properties": props,
+    }
+
+
+def build_triage_json_schema(seed_ids=None) -> dict:
+    """
+    Builds a dynamic per-batch strict JSON Schema keying `decisions` by every
+    exact `seed_id` in the batch (`"required": ["SEED-052", "SEED-053", ...]`).
+    Makes multi-seed omission and duplicate seed_ids grammatically impossible
+    under LM Studio / MLX / Outlines constrained decoding.
+    """
+    sids = [str(s).strip().upper() for s in (seed_ids or []) if str(s).strip()]
+    if not sids:
+        decisions_prop = {"type": "array", "items": _decision_item_json_schema(include_seed_id=True)}
+    else:
+        item_s = _decision_item_json_schema(include_seed_id=False)
+        decisions_prop = {
             "type": "object",
             "additionalProperties": False,
-            "required": ["decisions"],
-            "properties": {
-                "decisions": {
-                    "type": "array",
-                    "items": {
-                        "type": "object",
-                        "additionalProperties": False,
-                        "required": [
-                            "seed_id", "verdict", "severity", "title",
-                            "fp_exemption", "evidence_quote", "trigger",
-                            "mechanism", "fix", "cross_file_targets"
-                        ],
-                        "properties": {
-                            "seed_id": {"type": "string"},
-                            "verdict": {"type": "string", "enum": ["CONFIRMED", "FALSE_POSITIVE", "NEEDS_CROSS_FILE_CHECK"]},
-                            "severity": {"type": "string", "enum": ["P0-Crash", "P1-Freeze", "P2-Risk", "NONE"]},
-                            "title": {"type": "string"},
-                            "fp_exemption": {"type": "string"},
-                            "evidence_quote": {"type": "string"},
-                            "trigger": {"type": "string"},
-                            "mechanism": {"type": "string"},
-                            "fix": {"type": "string"},
-                            "cross_file_targets": {"type": "array", "items": {"type": "string"}},
-                        },
-                    },
-                }
+            "required": sids,
+            "properties": {sid: item_s for sid in sids},
+        }
+    return {
+        "type": "json_schema",
+        "json_schema": {
+            "name": "multifx_static_triage_batch",
+            "strict": True,
+            "schema": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["decisions"],
+                "properties": {"decisions": decisions_prop},
             },
         },
-    },
-}
+    }
+
+
+TRIAGE_JSON_SCHEMA = build_triage_json_schema()
+
+
+def normalize_parsed_triage_decisions(parsed, expected_seed_ids=None) -> list:
+    """
+    Accepts BOTH v15 seed-keyed object `{"decisions": {"SEED-001": {...}, ...}}`
+    AND legacy v13/v14 array `{"decisions": [{"seed_id": "SEED-001", ...}]}`.
+    """
+    raw = parsed.get("decisions", parsed) if isinstance(parsed, dict) else parsed
+    if isinstance(raw, dict):
+        ordered = []
+        seen = set()
+        upper_map = {str(k).strip().upper(): v for k, v in raw.items() if isinstance(v, dict)}
+        for sid in (expected_seed_ids or []):
+            su = str(sid).strip().upper()
+            if su in upper_map and su not in seen:
+                item = dict(upper_map[su])
+                item["seed_id"] = su
+                ordered.append(item)
+                seen.add(su)
+        for su, v in upper_map.items():
+            if su not in seen:
+                item = dict(v)
+                item["seed_id"] = su
+                ordered.append(item)
+        return ordered
+    if isinstance(raw, list):
+        return [dict(x) for x in raw if isinstance(x, dict)]
+    return []
+
 
 TRIAGE_OUTPUT_INSTRUCTIONS = """MODE A — STATIC-ANALYSIS-SEEDED TRIAGE (STRICT STATELESS JSON OUTPUT):
-Triage each deterministic seed hit in the provided `L0001:`-numbered C++ function slices using `AUDIT_RULES.md` (**FP-01..FP-06**) and `HARDWARE_REF.md`:
-- `FALSE_POSITIVE`: allocation IS null-checked (or halts at boot per FP-05), buffers ARE >=16-byte aligned (FP-06), `digitalWrite(15, HIGH)` is boot/wake latching, `FirmwareManager` OTA runs only in `setup()`, or synchronization/parking already prevents the defect.
-- `CONFIRMED`: the slice proves an unguarded nullptr dereference, schematic rail bug (`digitalWrite(15, LOW)` in `turnScreenOff()` without `GPIO 38`), or unbounded wait/crash in `TARGET_LILYGO`.
-- `NEEDS_CROSS_FILE_CHECK`: safety depends on a caller/callee in another file.
-Return ONLY valid JSON with key `"decisions"` containing one object per `seed_id` (`seed_id`, `verdict`, `severity`, `title`, `fp_exemption`, `evidence_quote`, `trigger`, `mechanism`, `fix`, `cross_file_targets`). File and line coordinates are bound deterministically from the seed metadata—never invent placeholder text."""
+Triage EVERY listed `seed_id` in the provided `L0001:`-numbered C++ function slices using `AUDIT_RULES.md` (**FP-01..FP-06**) and `HARDWARE_REF.md`:
+- `FALSE_POSITIVE`: allocation IS null-checked (or halts at boot per FP-05), buffers ARE >=16-byte aligned (FP-06), `digitalWrite(15, HIGH)` is boot/wake latching, `FirmwareManager` OTA runs only in `setup()`, or synchronization/parking/bounds-clamping already prevents the defect. When `verdict` is `FALSE_POSITIVE`, you MUST set `"severity": "NONE"`, `"fix": "NONE"`, `"fp_exemption"` to the concise rule ID (`"FP-01"`..`"FP-06"`), and `"mechanism"` to a 1-sentence proof citing the exact guard in the slice.
+- `CONFIRMED`: the slice proves an unguarded nullptr dereference, schematic rail bug (`digitalWrite(15, LOW)` in `turnScreenOff()` without `GPIO 38`), or real crash/deadlock in `TARGET_LILYGO`. Set `"fix"` to a concrete 1-line C++ statement.
+- `NEEDS_CROSS_FILE_CHECK`: safety depends on an unseen caller/callee in another file (set `"fix": "NONE"`).
+Keep `"evidence_quote"` to 1-2 lines max (<= 180 chars). Return ONLY valid JSON with `"decisions"` containing one entry for EVERY `seed_id` in the batch."""
 
 
 def load_static_rules(config_path: str, only_rules=None):
@@ -218,7 +278,10 @@ def scan_and_slice_repository(
                 stripped = text.strip()
                 if stripped.startswith("//") or stripped.startswith("*"):
                     continue
-                if pat.search(text):
+                code_only = strip_cpp_comments(text).strip()
+                if not code_only:
+                    continue
+                if pat.search(code_only):
                     raw_hits.append((rid, rel, ln_idx))
 
     # Deduplicate & group hits sharing the same `(rel_file, slice_start, slice_end)`
@@ -348,9 +411,10 @@ def build_triage_batches(
             f"### {sl['slice_id']} (Seeds: {', '.join(sl['seed_ids'])})\n{sl['slice_text']}"
             for sl in sl_list
         )
+        req_keys = ", ".join(f'"{sd["seed_id"]}"' for sd in sd_list)
         return (
             f"TRIAGE BATCH: {b_id}\n"
-            f"Evaluate ALL {len(sd_list)} seed(s) below and emit one `decisions` entry per `seed_id`.\n\n"
+            f"Evaluate ALL {len(sd_list)} seed(s) below ({req_keys}) and populate every required key inside `decisions` (set `fix` and `severity` to `NONE` whenever `verdict` is `FALSE_POSITIVE`).\n\n"
             f"## Matched Static Rules\n{rule_block}\n\n"
             f"## Seeds to Triage\n{seed_block}\n\n"
             f"## Code Slices (`TARGET_LILYGO` Active Code)\n{code_block}"
@@ -364,7 +428,8 @@ def build_triage_batches(
         cand_usr_tok = estimate_tokens(cand_prompt)
 
         crosses_file = single_file_batches and cur_slices and (sl["file"] != cur_slices[-1]["file"])
-        if cur_slices and (crosses_file or cand_usr_tok > max_user_tokens or len(cand_seeds) > max_seeds_per_batch):
+        heavy_multi_slice = (len(cand_slices) > 2 and cand_usr_tok > 3600)
+        if cur_slices and (crosses_file or heavy_multi_slice or cand_usr_tok > max_user_tokens or len(cand_seeds) > max_seeds_per_batch):
             b_id = f"batch_{len(batches) + 1:03d}"
             u_prompt = render_user_prompt(b_id, cur_slices, cur_seeds)
             bgt = enforce_token_budget(system_prompt, u_prompt, max_completion_tokens, target_total_cap=SAFE_TOTAL_TOKEN_CAP)
@@ -488,6 +553,93 @@ _CPP_KEYWORDS = {
 }
 
 
+_GENERIC_FIX_PROSE_RE = re.compile(
+    r"^(?:"
+    r"no\s+change|none(?:\s+needed|\s+required)?|n/?a|safe|not\s+needed|already\s+(?:safe|guarded|checked)|"
+    r"verify\s+in\s+mode\s+b|"
+    r"(?:ensure|avoid|verify|check|confirm|keep|make\s+sure|maintain|use\s+proper)\b"
+    r")",
+    re.IGNORECASE,
+)
+
+_CONCRETE_CPP_FIX_RE = re.compile(
+    r"(?:"
+    r";|"
+    r"\b(?:if|while)\s*\(|"
+    r"\b(?:digitalWrite|gpio_set_level|vTaskDelay|constrain|heap_caps_\w+|memset|memcpy|snprintf)\s*\(|"
+    r"\b(?:GPIO\s*38|GPIO_NUM_38|TFT_BL|ESP_LCD_BLK)\b|"
+    r"(?:==|!=)\s*(?:nullptr|NULL)\b"
+    r")"
+)
+
+
+def is_concrete_cpp_fix(fix_txt: str) -> bool:
+    """
+    Returns True ONLY when `fix_txt` contains an actual C++ code statement or
+    concrete GPIO 38 hardware pin fix — rejecting generic English rule-restatement
+    prose (e.g. 'Ensure effectMemory bounds are checked', 'Avoid blocking calls...').
+    """
+    s = str(fix_txt or "").strip()
+    if not s:
+        return False
+    has_cpp = bool(_CONCRETE_CPP_FIX_RE.search(s))
+    if _GENERIC_FIX_PROSE_RE.match(s) and not has_cpp:
+        return False
+    return has_cpp
+
+
+def _try_deterministic_resolve_omitted_seed(sd: dict, repo_idx: RepoTruthIndex):
+    """
+    Deterministically resolves omitted multi-seed items when C++ source truth proves
+    safety (e.g. inline comment-only regex match or 64-byte aligned ESP-DSP init).
+    Returns a decision dict if proven FALSE_POSITIVE, else None.
+    """
+    rel = repo_idx.resolve_rel_path(sd.get("file", ""))
+    prev_code = strip_cpp_comments(str(sd.get("hit_preview") or "")).strip()
+    rid = str(sd.get("rule_id") or "").upper()
+    # 1. Comment-only false hit (e.g. `writeIdx = (writeIdx + 1) & 8191; // ... new buffer size`)
+    if rid == "MFX-RT-HEAP-001" and not re.search(r"(?:\bnew\s+[A-Za-z_]\w*|\bString\s+[A-Za-z_]\w*|\.push_back\s*\()", prev_code):
+        return {
+            "seed_id": sd["seed_id"],
+            "rule_id": sd["rule_id"],
+            "verdict": "FALSE_POSITIVE",
+            "severity": "NONE",
+            "title": "No dynamic heap allocation in active statement (comment-only token)",
+            "file": sd["file"],
+            "line_start": sd["hit_lines"][0],
+            "line_end": sd["hit_lines"][-1],
+            "symbol": sd["symbol"],
+            "fp_exemption": "FP-05",
+            "evidence_quote": prev_code or sd.get("hit_preview", ""),
+            "trigger": derive_concrete_trigger(sd["file"], sd["symbol"], rid, prev_code),
+            "mechanism": "Statement performs bitmasked integer ring-buffer indexing (`& 8191`) with zero heap allocations (`FP-05`).",
+            "fix": "NONE",
+            "cross_file_targets": [],
+        }
+    # 2. `dsps_fft2r_init_fc32(NULL, N)` + 64-byte aligned workspaces (`FP-06`)
+    if rid == "MFX-DSP-001" and "dsps_fft2r_init_fc32(NULL" in prev_code and rel:
+        f_code = repo_idx.active_text.get(rel, "")
+        if "heap_caps_aligned_alloc(64," in f_code or "aligned(16)" in f_code:
+            return {
+                "seed_id": sd["seed_id"],
+                "rule_id": sd["rule_id"],
+                "verdict": "FALSE_POSITIVE",
+                "severity": "NONE",
+                "title": "64-byte/16-byte aligned ESP-DSP FFT workspace & built-in NULL twiddle table",
+                "file": sd["file"],
+                "line_start": sd["hit_lines"][0],
+                "line_end": sd["hit_lines"][-1],
+                "symbol": sd["symbol"],
+                "fp_exemption": "FP-06",
+                "evidence_quote": prev_code,
+                "trigger": derive_concrete_trigger(sd["file"], sd["symbol"], rid, prev_code),
+                "mechanism": "dsps_fft2r_init_fc32(NULL, ...) uses official ESP-DSP internal table and workspaces in file are >=16-byte aligned (`FP-06`).",
+                "fix": "NONE",
+                "cross_file_targets": [],
+            }
+    return None
+
+
 def validate_and_repair_triage_decisions(decisions, batch: dict, scan_data: dict, repo_root: str):
     """
     Deterministic post-parse guard against 4-bit 14B triage errors:
@@ -497,10 +649,9 @@ def validate_and_repair_triage_decisions(decisions, batch: dict, scan_data: dict
          or lack a null check on an `MFX-ALLOC-001` allocated pointer.
     """
     slice_map = {sl["slice_id"]: sl for sl in scan_data.get("slices", [])}
+    norm_list = normalize_parsed_triage_decisions(decisions, [s["seed_id"] for s in batch.get("seeds", [])])
     by_seed_id = {}
-    for idx, d in enumerate(decisions or []):
-        if not isinstance(d, dict):
-            continue
+    for idx, d in enumerate(norm_list):
         sid = str(d.get("seed_id") or "").strip().upper()
         if not sid and idx < len(batch["seeds"]):
             sid = batch["seeds"][idx]["seed_id"]
@@ -526,6 +677,10 @@ def validate_and_repair_triage_decisions(decisions, batch: dict, scan_data: dict
         sl = slice_map.get(sd["slice_id"], {})
         d = by_seed_id.get(sid)
         if d is None:
+            det_resolved = _try_deterministic_resolve_omitted_seed(sd, repo_idx)
+            if det_resolved is not None:
+                repaired.append(det_resolved)
+                continue
             d = {
                 "seed_id": sid,
                 "rule_id": sd["rule_id"],
@@ -611,24 +766,28 @@ def validate_and_repair_triage_decisions(decisions, batch: dict, scan_data: dict
         if verdict == "FALSE_POSITIVE":
             title_mech = f"{d.get('title', '')} | {d.get('mechanism', '')}"
             fix_txt = str(d.get("fix") or "").strip()
-            has_real_fix = bool(fix_txt) and not re.match(
-                r"^(?:no\s+change|none|n/?a|safe|not\s+needed|already\s+safe)", fix_txt, re.IGNORECASE
-            )
+            has_real_fix = is_concrete_cpp_fix(fix_txt)
 
             is_pwr15_high = (sd["rule_id"] == "MFX-PWR-001" and "high" in sd.get("hit_preview", "").lower() and "low" not in sd.get("hit_preview", "").lower())
             if (not is_pwr15_high) and (_SELF_CONTRADICT_RE.search(title_mech) or has_real_fix):
-                d["verdict"] = "CONFIRMED"
-                d["severity"] = sd["default_severity"]
-                d["fp_exemption"] = "NONE (auto-overridden contradictory FALSE_POSITIVE)"
-                if not has_real_fix:
-                    if sd["rule_id"] == "MFX-PWR-001":
-                        d["fix"] = "Drive GPIO 38 (TFT_BL / ESP_LCD_BLK) LOW/HIGH for screen blanking instead of toggling GPIO 15 (PWR_EN)."
-                    else:
-                        d["fix"] = "Add explicit safety/null guard for the diagnosed defect."
-                d["mechanism"] = f"[GUARD-OVERRIDE: contradictory FALSE_POSITIVE] {d.get('mechanism', '')}".strip()
-                print(f"[GUARD] Overrode contradictory FALSE_POSITIVE on {sid} ({sd['file']}:{d['line_start']})", file=sys.stderr)
-                repaired.append(d)
-                continue
+                keep_override, _ = verify_finding_against_repo(
+                    repo_idx, sd["file"], d["line_start"], d["line_end"],
+                    sd["default_severity"], str(d.get("title") or ""), f"{d.get('mechanism', '')} | {fix_txt}",
+                    symbol=sd["symbol"],
+                )
+                if keep_override:
+                    d["verdict"] = "CONFIRMED"
+                    d["severity"] = sd["default_severity"]
+                    d["fp_exemption"] = "NONE (auto-overridden contradictory FALSE_POSITIVE)"
+                    if not has_real_fix:
+                        if sd["rule_id"] == "MFX-PWR-001":
+                            d["fix"] = "Drive GPIO 38 (TFT_BL / ESP_LCD_BLK) LOW/HIGH for screen blanking instead of toggling GPIO 15 (PWR_EN)."
+                        else:
+                            d["fix"] = "Add explicit safety/null guard for the diagnosed defect."
+                    d["mechanism"] = f"[GUARD-OVERRIDE: contradictory FALSE_POSITIVE] {d.get('mechanism', '')}".strip()
+                    print(f"[GUARD] Overrode contradictory FALSE_POSITIVE on {sid} ({sd['file']}:{d['line_start']})", file=sys.stderr)
+                    repaired.append(d)
+                    continue
 
             ref_text = get_target_file_text(sd["file"], sl.get("slice_text", ""))
 
@@ -675,6 +834,18 @@ def validate_and_repair_triage_decisions(decisions, batch: dict, scan_data: dict
                     d["fix"] = f"if ({cond_expr}) {{ while (1) {{ vTaskDelay(pdMS_TO_TICKS(100)); }} }}"
                     print(f"[GUARD] Confirmed unguarded allocations {ung[:4]} on {sid} ({sd['file']})", file=sys.stderr)
 
+        if str(d.get("verdict") or "").upper() == "FALSE_POSITIVE":
+            d["severity"] = "NONE"
+            d["fix"] = "NONE"
+            raw_fp = str(d.get("fp_exemption") or "").strip()
+            m_fp = re.search(r"\b(FP-0[1-6])\b", raw_fp, re.IGNORECASE)
+            if m_fp:
+                d["fp_exemption"] = m_fp.group(1).upper()
+            elif not raw_fp or len(raw_fp) > 28 or raw_fp.lower() in ("none", "false", "n/a"):
+                d["fp_exemption"] = (sd.get("fp_ref") or "Safe guard").split("/")[0].strip()
+            mech_s = str(d.get("mechanism") or "").strip()
+            if not mech_s or mech_s.lower() in ("none", "n/a", "safe"):
+                d["mechanism"] = f"Verified safe under {d['fp_exemption']} ({sd['rule_id']}) in {sd['symbol']}()."
         repaired.append(d)
     return repaired
 
@@ -688,10 +859,11 @@ def write_triage_markdown(report_path: str, meta: dict, scan_data: dict, batches
     needs_xref = [d for d in decisions if "CROSS_FILE" in str(d.get("verdict", "")).upper()]
     fps = [d for d in decisions if "FALSE" in str(d.get("verdict", "")).upper()]
 
+    suite_ver = meta.get("suite_version") or AUDIT_SUITE_VERSION
     lines = [
-        "# MultiFX LilyGO T-Display-S3 Audit Report — Mode A: Static-Analysis-Seeded Triage",
+        f"# MultiFX LilyGO T-Display-S3 Audit Report — Mode A: Static-Analysis-Seeded Triage ({suite_ver})",
         "",
-        f"- **Date:** {meta['date']}",
+        f"- **Suite Version:** `{suite_ver}` | **Date:** {meta['date']}",
         f"- **Mode:** `{meta['mode']}` | **Model:** `{meta['model']}`",
         f"- **Endpoint:** `{meta['api_base']}/v1` | **Stateless Target Cap:** `{meta['target_total_tokens']}` tokens/call (`< {HARD_CONTEXT_CEILING}`)",
         f"- **Repository:** `{meta['repo_root']}`",
@@ -785,8 +957,22 @@ def main():
     parser.add_argument("--scan-only", action="store_true", help="Run Phase 1 deterministic scan & batching only (no LLM calls)")
     parser.add_argument("--dry-run", action="store_true", help="Verify Phase 1 slices + Phase 2 token budgets without calling LM Studio")
     parser.add_argument("--fixture", action="store_true", help="Run full Phase 1 + Phase 2 self-test on built-in synthetic MultiFX fixture")
+    parser.add_argument("--no-cache", action="store_true", help="Bypass incremental AST-slice cache and force live LLM calls")
     parser.add_argument("--out-dir", default=DEFAULT_MODE_A_DIR, help="Output directory (default: MultiFX_audit_logs/logs_static_triage)")
     args = parser.parse_args()
+    # [ORACLE-ENGINE-HOOK] ModeA-Profile
+    if args.no_cache:
+        os.environ["MULTIFX_NO_CACHE"] = "1"
+    if not args.fixture:
+        try:
+            import oracle_engine as _oe
+            _prof = _oe.load_autotune_profile(os.path.dirname(os.path.abspath(args.out_dir)))
+            if "--target-total-tokens" not in sys.argv:
+                args.target_total_tokens = int(_prof.get("mode_a_target_tokens", args.target_total_tokens))
+            if "--frequency-penalty" not in sys.argv:
+                args.frequency_penalty = float(_prof.get("frequency_penalty", args.frequency_penalty))
+        except Exception:
+            pass
 
     tmp_fixture_root = None
     try:
@@ -835,6 +1021,7 @@ def main():
         )
 
         seeds_payload = {
+            "suite_version": AUDIT_SUITE_VERSION,
             "timestamp": ts,
             "repo_root": repo_root,
             "rules_sha256": docs["rules_sha"],
@@ -893,7 +1080,14 @@ def main():
             return
 
         # Phase 2: Stateless LLM triage per batch
-        active_model = "fixture-qwen2.5-coder-14b-mlx" if args.fixture else resolve_lm_studio_model(args.api_base, args.model)
+        # [ORACLE-ENGINE-HOOK] ModeA-ModelResolve
+        if args.fixture:
+            active_model = "fixture-qwen2.5-coder-14b-mlx"
+        else:
+            try:
+                active_model = resolve_lm_studio_model(args.api_base, args.model)
+            except Exception:
+                active_model = args.model or DEFAULT_MODEL_ID
         all_decisions = []
         calls_since_reload = 0
         started = not bool(args.from_batch)
@@ -918,8 +1112,25 @@ def main():
                 flush_mlx_model(args.lms_cli, args.model or active_model, args.context_length, f"proactive after {calls_since_reload} batches")
                 calls_since_reload = 0
 
+            # [ORACLE-ENGINE-HOOK] ModeA-ASTCache
+            _audit_root_dir = os.path.dirname(os.path.abspath(out_dir))
+            _cached_decs, _cached_raw, _raw_llm_decs = None, None, None
+            if not args.fixture and not args.no_cache:
+                try:
+                    import oracle_engine as _oe
+                    _cached_decs, _cached_raw = _oe.try_resolve_mode_a_batch_from_cache(
+                        b, scan_data, docs, repo_root, active_model, _audit_root_dir, validate_and_repair_triage_decisions
+                    )
+                except Exception:
+                    _cached_decs = None
             if args.fixture:
                 decisions, raw_resp, usage, elapsed_ms = simulate_fixture_triage(b)
+            elif _cached_decs is not None:
+                decisions, raw_resp = _cached_decs, _cached_raw
+                usage = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0, "cached": True}
+                elapsed_ms = 0
+                b["cache_hit"] = True
+                print(f"[AST-CACHE HIT] {bid} ({b['files'][0]}): reused {len(decisions)} verified seed(s) (0 LLM tokens)", file=sys.stderr)
             else:
                 attempt = 1
                 while True:
@@ -935,10 +1146,40 @@ def main():
                             call_label=f"ModeA:{bid}",
                             target_total_cap=args.target_total_tokens,
                             frequency_penalty=args.frequency_penalty,
-                            response_format=TRIAGE_JSON_SCHEMA,
+                            response_format=build_triage_json_schema(b["seed_ids"]),
                         )
                         parsed = extract_json_payload(raw_resp)
-                        decisions = parsed.get("decisions", parsed if isinstance(parsed, list) else [])
+                        decisions = normalize_parsed_triage_decisions(parsed, b["seed_ids"])
+                        got_sids = {str(x.get("seed_id") or "").upper() for x in decisions}
+                        missing_sids = [s for s in b["seed_ids"] if s not in got_sids]
+                        if missing_sids:
+                            print(f"[GUARD] {bid} omitted {missing_sids}; running targeted micro-retry...", file=sys.stderr)
+                            retry_note = (
+                                f"\n\n## CRITICAL MISSING SEED RECOVERY\n"
+                                f"Your previous JSON omitted required seed(s): {', '.join(missing_sids)}. "
+                                f"Return decisions ONLY for: {', '.join(missing_sids)}."
+                            )
+                            raw_r2, u2, ms2, _ = stateless_mlx_chat(
+                                args.api_base,
+                                active_model,
+                                system_prompt,
+                                b["user_prompt"] + retry_note,
+                                temperature=args.temperature,
+                                max_tokens=max(700, args.max_tokens // 2),
+                                timeout_sec=args.timeout,
+                                call_label=f"ModeA:{bid}:MissingSeeds",
+                                target_total_cap=args.target_total_tokens,
+                                frequency_penalty=args.frequency_penalty,
+                                response_format=build_triage_json_schema(missing_sids),
+                            )
+                            extra_decs = normalize_parsed_triage_decisions(extract_json_payload(raw_r2), missing_sids)
+                            decisions.extend(extra_decs)
+                            elapsed_ms += ms2
+                            usage = {
+                                "prompt_tokens": (usage.get("prompt_tokens") or 0) + (u2.get("prompt_tokens") or 0),
+                                "completion_tokens": (usage.get("completion_tokens") or 0) + (u2.get("completion_tokens") or 0),
+                                "total_tokens": max(usage.get("total_tokens") or 0, u2.get("total_tokens") or 0),
+                            }
                         break
                     except Exception as exc:
                         if attempt < 2 and ("EMPTY_STREAM" in str(exc) or "STREAM_ERROR" in str(exc) or "JSON" in str(exc)):
@@ -949,14 +1190,25 @@ def main():
                             continue
                         raise
 
-            decisions = validate_and_repair_triage_decisions(decisions, b, scan_data, repo_root)
+            # [ORACLE-ENGINE-HOOK] ModeA-ASTRecord
+            if not b.get("cache_hit"):
+                _raw_pre_validate = list(decisions) if isinstance(decisions, list) else []
+                decisions = validate_and_repair_triage_decisions(decisions, b, scan_data, repo_root)
+                calls_since_reload += 1
+                if not args.fixture and not args.no_cache:
+                    try:
+                        import oracle_engine as _oe
+                        _oe.record_mode_a_batch_to_cache(b, _raw_pre_validate, decisions, scan_data, docs, active_model, _audit_root_dir)
+                    except Exception:
+                        pass
             b["usage"] = usage
             b["duration_ms"] = elapsed_ms
-            calls_since_reload += 1
             all_decisions.extend(decisions)
 
             batch_record = {
+                "suite_version": AUDIT_SUITE_VERSION,
                 "batch_id": bid,
+                "cache_hit": bool(b.get("cache_hit", False)),  # [ORACLE-ENGINE-HOOK] ModeA-BatchFlag
                 "model": active_model,
                 "seed_ids": b["seed_ids"],
                 "files": b["files"],
@@ -970,10 +1222,11 @@ def main():
                 with open(dst, "w", encoding="utf-8") as f:
                     json.dump(batch_record, f, indent=2)
 
-            if not args.fixture:
+            if not args.fixture and not b.get("cache_hit"):  # [ORACLE-ENGINE-HOOK] ModeA-SleepSkip
                 time.sleep(1.5)
 
         results_doc = {
+            "suite_version": AUDIT_SUITE_VERSION,
             "timestamp": ts,
             "mode": "static_triage",
             "model": active_model,

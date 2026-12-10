@@ -114,6 +114,23 @@ fi
 
 mkdir -p "$MODE_LOGS_DIR/runs" "$LMS_LOGS_DIR" "$MEM_LOGS_DIR"
 
+# [ORACLE-ENGINE-HOOK] ModeB-BashFastCache
+if [[ -f "$AUDIT_ROOT/.oracle_state/autotune_profile.env" ]]; then
+  # shellcheck disable=SC1090
+  source "$AUDIT_ROOT/.oracle_state/autotune_profile.env" 2>/dev/null || true
+  RELOAD_EVERY="${LMS_RELOAD_EVERY:-${ORACLE_MODE_B_RELOAD_EVERY:-$RELOAD_EVERY}}"
+fi
+if (( NO_LMS_NEEDED == 0 )) && [[ " ${PASSTHROUGH_ARGS[*]-} " != *" --no-cache "* && "${MULTIFX_NO_CACHE:-0}" != "1" ]]; then
+  _SEED_ARG="none"
+  for (( _i=0; _i<${#PASSTHROUGH_ARGS[@]}; _i++ )); do
+    if [[ "${PASSTHROUGH_ARGS[$_i]}" == "--seed-from" ]]; then _SEED_ARG="${PASSTHROUGH_ARGS[$((_i+1))]:-none}"; fi
+  done
+  if python3 "$SCRIPT_DIR/oracle_engine.py" can-skip-lms --mode adversarial --seed-from "$_SEED_ARG" --audit-root "$AUDIT_ROOT" --repo-root "$REPO_ROOT" --model "${REQ_MODEL:-$DEFAULT_UNATTENDED_MODEL}" >/dev/null 2>&1; then
+    echo "[ORACLE AST-CACHE] 100% of Mode B cross-file slices unchanged — skipping 9 GB LM Studio load!"
+    python3 "$ENGINE" --repo-root "$REPO_ROOT" --audit-root "$AUDIT_ROOT" --rules "$RULES_FILE" --hw-ref "$HW_REF_FILE" --model "${REQ_MODEL:-$DEFAULT_UNATTENDED_MODEL}" --out-dir "$MODE_LOGS_DIR" ${PASSTHROUGH_ARGS[@]+"${PASSTHROUGH_ARGS[@]}"}
+    exit 0
+  fi
+fi
 if (( NO_LMS_NEEDED == 1 )); then
   python3 "$ENGINE" \
     --repo-root "$REPO_ROOT" \
@@ -294,7 +311,8 @@ start_auto_preflight
 
 WIRED_MB="$(sysctl -n iogpu.wired_limit_mb 2>/dev/null || echo 0)"
 echo "------------------------------------------------------------"
-echo "[Mode B: Adversarial Verification] Wired VRAM limit: ${WIRED_MB} MB"
+SUITE_VER="$(cat "$SCRIPT_DIR/SUITE_VERSION.txt" 2>/dev/null || echo v15)"
+echo "[Mode B: Adversarial Verification (${SUITE_VER})] Wired VRAM limit: ${WIRED_MB} MB"
 echo "------------------------------------------------------------"
 
 SELECTED_KEY=""
@@ -444,7 +462,7 @@ else
   sleep 1
 fi
 
-log_mem_marker "START Mode B adversarial_verify.py"
+log_mem_marker "START Mode B adversarial_verify.py [${SUITE_VER:-v15}]"
 python3 "$ENGINE" \
   --repo-root "$REPO_ROOT" \
   --audit-root "$AUDIT_ROOT" \

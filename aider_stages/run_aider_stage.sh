@@ -914,9 +914,11 @@ PY
 rebuild_combined_aider_report() {
   local combined="$AIDER_LOGS_DIR/full_aider_report_latest.md"
   {
-    echo "# MultiFX LilyGO T-Display-S3 Consolidated Aider Audit Report (v14 — 15 Stages, Source-Verified)"
+    local sver
+    sver="$(cat "$AUDIT_ROOT/SUITE_VERSION.txt" 2>/dev/null || echo v15)"
+    echo "# MultiFX LilyGO T-Display-S3 Consolidated Aider Audit Report (${sver} — 15 Stages, Source-Verified)"
     echo ""
-    echo "- **Updated:** $(date '+%Y-%m-%d %H:%M:%S')"
+    echo "- **Suite Version:** \`${sver}\` | **Updated:** $(date '+%Y-%m-%d %H:%M:%S')"
     echo "- **Model:** \`openai/${RESOLVED_MODEL}\` (context: ${CTX_USED})"
     echo "- **VRAM Wired Limit:** ${WIRED_MB} MB"
     echo "- **MLX Proactive Flush:** Every ${RELOAD_EVERY} stage(s)"

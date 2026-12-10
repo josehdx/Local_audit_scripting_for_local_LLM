@@ -852,7 +852,9 @@ def main():
 
     os.makedirs(args.out_dir, exist_ok=True)
     out_path = os.path.join(args.out_dir, f"stage_{args.stage}.json")
+    from audit_common import AUDIT_SUITE_VERSION
     record = {
+        "suite_version": AUDIT_SUITE_VERSION,
         "stage": args.stage,
         "model": active_model_id,
         "requested_model": args.model,

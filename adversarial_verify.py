@@ -33,6 +33,7 @@ import time
 
 from audit_source_verifier import GENERIC_SCHEMA_ECHO_RE, RepoTruthIndex, derive_concrete_trigger
 from audit_common import (
+    AUDIT_SUITE_VERSION,
     DEFAULT_API_BASE,
     DEFAULT_FREQUENCY_PENALTY,
     DEFAULT_AUDIT_ROOT,
@@ -614,10 +615,11 @@ def write_adversarial_markdown(report_path: str, meta: dict, hunter_chunks, eval
     hw_test = [e for e in evaluated if e["skeptic"]["verdict"] == "NEEDS_HARDWARE_TEST"]
     falsified = [e for e in evaluated if e["skeptic"]["verdict"] == "FALSIFIED_DISPROVEN"]
 
+    suite_ver = meta.get("suite_version") or AUDIT_SUITE_VERSION
     lines = [
-        "# MultiFX LilyGO T-Display-S3 Audit Report — Mode B: Adversarial Verification (Hunter vs. Skeptic)",
+        f"# MultiFX LilyGO T-Display-S3 Audit Report — Mode B: Adversarial Verification ({suite_ver} — Hunter vs. Skeptic)",
         "",
-        f"- **Date:** {meta['date']}",
+        f"- **Suite Version:** `{suite_ver}` | **Date:** {meta['date']}",
         f"- **Mode:** `{meta['mode']}` | **Pass Mode:** `{meta['pass_mode']}` | **Seed Source:** `{meta['seed_from']}`",
         f"- **Hunter Model:** `{meta['hunter_model']}` | **Skeptic Model (Fresh Context):** `{meta['skeptic_model']}`",
         f"- **Stateless Budget Cap:** `{meta['target_total_tokens']}` tokens/call (`< {HARD_CONTEXT_CEILING}`)",
@@ -726,8 +728,22 @@ def main():
     parser.add_argument("--reload-every", type=int, default=0, help="Proactively reload MLX model every N calls (0=off)")
     parser.add_argument("--dry-run", action="store_true", help="Compute Hunter/Skeptic prompts & token budgets without calling LM Studio")
     parser.add_argument("--fixture", action="store_true", help="Run offline Hunter + Skeptic self-test on built-in synthetic MultiFX fixture")
+    parser.add_argument("--no-cache", action="store_true", help="Bypass cross-file AST Skeptic cache and force live LLM calls")
     parser.add_argument("--out-dir", default=DEFAULT_MODE_B_DIR, help="Output directory (default: MultiFX_audit_logs/logs_adversarial)")
     args = parser.parse_args()
+    # [ORACLE-ENGINE-HOOK] ModeB-Profile
+    if args.no_cache:
+        os.environ["MULTIFX_NO_CACHE"] = "1"
+    if not args.fixture:
+        try:
+            import oracle_engine as _oe
+            _prof = _oe.load_autotune_profile(args.audit_root)
+            if "--target-total-tokens" not in sys.argv:
+                args.target_total_tokens = int(_prof.get("mode_b_target_tokens", args.target_total_tokens))
+            if "--frequency-penalty" not in sys.argv:
+                args.frequency_penalty = float(_prof.get("frequency_penalty", args.frequency_penalty))
+        except Exception:
+            pass
 
     tmp_fixture_root = None
     try:
@@ -760,8 +776,13 @@ def main():
             hunter_model = args.hunter_model or args.model or "dry-run"
             skeptic_model = args.skeptic_model or args.model or "dry-run"
         else:
-            hunter_model = resolve_lm_studio_model(args.api_base, args.hunter_model or args.model)
-            skeptic_model = resolve_lm_studio_model(args.api_base, args.skeptic_model or args.model)
+            # [ORACLE-ENGINE-HOOK] ModeB-ModelResolve
+            try:
+                hunter_model = resolve_lm_studio_model(args.api_base, args.hunter_model or args.model)
+                skeptic_model = resolve_lm_studio_model(args.api_base, args.skeptic_model or args.model)
+            except Exception:
+                hunter_model = args.hunter_model or args.model or DEFAULT_MODEL_ID
+                skeptic_model = args.skeptic_model or args.model or DEFAULT_MODEL_ID
 
         # ----------------------------------------------------------------------
         # PASS 1: Proposer / Hunter (or import seeded candidates)
@@ -834,6 +855,7 @@ def main():
                     time.sleep(1.5)
 
         hunter_doc = {
+            "suite_version": AUDIT_SUITE_VERSION,
             "timestamp": ts,
             "hunter_model": hunter_model,
             "seed_from": seed_mode,
@@ -884,8 +906,25 @@ def main():
                 })
                 continue
 
+            # [ORACLE-ENGINE-HOOK] ModeB-ASTCache
+            _is_cached_sk = False
+            _cached_c, _cached_sv, _cached_raw = None, None, None
+            if not args.fixture and not args.no_cache:
+                try:
+                    import oracle_engine as _oe
+                    _cached_c, _cached_sv, _cached_raw = _oe.try_resolve_mode_b_skeptic_from_cache(
+                        c, u_prompt, docs, repo_idx, skeptic_model, args.audit_root, verify_and_finalize_skeptic_verdict
+                    )
+                except Exception:
+                    _cached_sv = None
             if args.fixture:
                 s_verdict, raw_resp, usage, elapsed_ms = simulate_fixture_skeptic(c, bgt)
+            elif _cached_sv is not None:
+                c, s_verdict, raw_resp = _cached_c, _cached_sv, _cached_raw
+                usage = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0, "cached": True}
+                elapsed_ms = 0
+                _is_cached_sk = True
+                print(f"[AST-CACHE HIT] Skeptic {cid} ({c.get('file')}): reused verified cross-file verdict ({s_verdict.get('verdict')})", file=sys.stderr)
             else:
                 if args.reload_every > 0 and calls_since_reload >= args.reload_every:
                     flush_mlx_model(args.lms_cli, skeptic_model, args.context_length, f"proactive Skeptic after {calls_since_reload} calls")
@@ -954,10 +993,20 @@ def main():
                 calls_since_reload += 1
                 time.sleep(1.5)
 
-            if not args.fixture:
+            # [ORACLE-ENGINE-HOOK] ModeB-ASTRecord
+            if not args.fixture and not _is_cached_sk:
+                _raw_sv_copy = dict(s_verdict)
                 c, s_verdict = verify_and_finalize_skeptic_verdict(c, s_verdict, repo_idx)
+                if not args.no_cache:
+                    try:
+                        import oracle_engine as _oe
+                        _oe.record_mode_b_skeptic_to_cache(c, u_prompt, _raw_sv_copy, docs, skeptic_model, args.audit_root)
+                    except Exception:
+                        pass
             rec = {
+                "suite_version": AUDIT_SUITE_VERSION,
                 "candidate": c,
+                "cache_hit": _is_cached_sk,
                 "budget": bgt,
                 "xref_count": xref_cnt,
                 "usage": usage,
@@ -969,6 +1018,7 @@ def main():
                 json.dump({**rec, "raw_response": raw_resp}, f, indent=2)
 
         verdicts_doc = {
+            "suite_version": AUDIT_SUITE_VERSION,
             "timestamp": ts,
             "mode": "adversarial",
             "hunter_model": hunter_model,
