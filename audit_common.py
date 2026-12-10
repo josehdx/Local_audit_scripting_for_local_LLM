@@ -57,8 +57,8 @@ _SUITE_VER_FILE = os.path.join(SCRIPT_DIR, "SUITE_VERSION.txt")
 AUDIT_SUITE_VERSION = (
     open(_SUITE_VER_FILE, "r", encoding="utf-8").read().strip()
     if os.path.isfile(_SUITE_VER_FILE)
-    else "v17"
-) or "v17"
+    else "v18"
+) or "v18"
 DEFAULT_AUDIT_ROOT = os.environ.get("MULTIFX_AUDIT_ROOT", SCRIPT_DIR)
 DEFAULT_REPO_ROOT = os.environ.get("MULTIFX_REPO_ROOT", "/Users/jose/Documents/Git/MultiFX")
 DEFAULT_API_BASE = os.environ.get("LMS_API_BASE", "http://127.0.0.1:1235")
@@ -88,9 +88,41 @@ _IF_RE = re.compile(r"^\s*#\s*(ifdef|ifndef|if)\b(.*)$")
 _ELIF_RE = re.compile(r"^\s*#\s*elif\b(.*)$")
 _ELSE_RE = re.compile(r"^\s*#\s*else\b")
 _ENDIF_RE = re.compile(r"^\s*#\s*endif\b")
+_NON_FUNCTION_SYMBOLS = frozenset({
+    "if", "for", "while", "switch", "catch", "return", "sizeof", "alignas",
+    "decltype", "static_assert", "defined", "__attribute__", "__attribute",
+    "__typeof__", "typeof", "IRAM_ATTR", "DRAM_ATTR", "RTC_DATA_ATTR",
+})
+
+
+def _strip_cpp_attributes_and_qualifiers(line: str) -> str:
+    """Strips balanced `__attribute__((...))`, `alignas(...)`, and ESP-IDF placement macros before symbol matching."""
+    out = line
+    while True:
+        m = re.search(r"\b(?:__attribute__|__attribute|alignas)\s*\(", out)
+        if not m:
+            break
+        start = m.start()
+        i = m.end() - 1
+        depth = 0
+        end = len(out)
+        while i < len(out):
+            if out[i] == "(":
+                depth += 1
+            elif out[i] == ")":
+                depth -= 1
+                if depth == 0:
+                    end = i + 1
+                    break
+            i += 1
+        out = out[:start] + " " + out[end:]
+    out = re.sub(r"\b(?:IRAM_ATTR|DRAM_ATTR|RTC_DATA_ATTR|RTC_IRAM_ATTR|NOINLINE_ATTR)\b", " ", out)
+    return out
+
+
 _FUNC_DECL_RE = re.compile(
     r"^\s*(?:template\s*<[^>]+>\s*)?"
-    r"(?:(?:inline|static|virtual|explicit|constexpr|IRAM_ATTR|DRAM_ATTR|__attribute__\s*\(\([^)]*\)\))\s+)*"
+    r"(?:(?:inline|static|virtual|explicit|constexpr|friend)\s+)*"
     r"[A-Za-z_~][\w:<>\s\*&]*?\b([A-Za-z_~]\w*(?:::\w+)*)\s*\([^;]*$"
 )
 
@@ -296,9 +328,16 @@ def extract_enclosing_cpp_slice(lines, hit_line: int, context_pad: int = 18, max
         walk(tree.root_node)
         if best:
             s_ln, e_ln, fn_node = best
-            decl_txt = lines[s_ln - 1].strip()
-            m_sym = re.search(r"([A-Za-z_~]\w*(?:::\w+)*)\s*\(", decl_txt)
-            sym = m_sym.group(1) if m_sym else "function"
+            hdr_blob = " ".join(
+                _strip_cpp_attributes_and_qualifiers(_strip_comments_and_strings(lines[k]))
+                for k in range(s_ln - 1, min(n, s_ln + 3))
+            )
+            sym = "function"
+            for m_sym in re.finditer(r"([A-Za-z_~]\w*(?:::\w+)*)\s*\(", hdr_blob):
+                cand_s = m_sym.group(1).split("::")[-1]
+                if cand_s not in _NON_FUNCTION_SYMBOLS:
+                    sym = m_sym.group(1)
+                    break
             if e_ln - s_ln + 1 > max_slice_lines:
                 half = max_slice_lines // 2
                 s_ln = max(s_ln, hit_line - half)
@@ -307,33 +346,29 @@ def extract_enclosing_cpp_slice(lines, hit_line: int, context_pad: int = 18, max
     except Exception:
         pass
 
-    # Deterministic brace-balanced C++ function/method boundary scanner
-    best_start = None
-    best_sym = ""
-    for idx in range(hit_idx, max(-1, hit_idx - 140), -1):
+    # Deterministic brace-balanced C++ function/method boundary scanner (supports long switch/UI methods up to ~450 lines)
+    for idx in range(hit_idx, max(-1, hit_idx - 450), -1):
         ln = lines[idx]
         stripped = ln.strip()
         if not stripped or stripped.startswith(("//", "#", "/*", "*")):
             continue
-        if re.match(r"^\s*(if|for|while|switch|catch)\s*\(", ln):
+        clean_decl = _strip_cpp_attributes_and_qualifiers(_strip_comments_and_strings(ln))
+        if re.match(r"^\s*(if|for|while|switch|catch)\s*\(", clean_decl):
             continue
-        m = _FUNC_DECL_RE.match(ln)
-        if m:
-            sym_cand = m.group(1)
-            if sym_cand in ("if", "for", "while", "switch", "return", "sizeof", "alignas"):
-                continue
-            # Confirm an opening `{` follows within 5 lines (not a forward `;` prototype)
-            window = " ".join(_strip_comments_and_strings(lines[k]) for k in range(idx, min(n, idx + 6)))
-            if "{" in window and not window.split("{", 1)[0].strip().endswith(";"):
-                best_start = idx + 1
-                best_sym = sym_cand
-                break
-
-    if best_start is not None:
+        m = _FUNC_DECL_RE.match(clean_decl)
+        if not m:
+            continue
+        sym_cand = m.group(1)
+        if sym_cand.split("::")[-1] in _NON_FUNCTION_SYMBOLS:
+            continue
+        window = " ".join(_strip_comments_and_strings(lines[k]) for k in range(idx, min(n, idx + 6)))
+        if "{" not in window or window.split("{", 1)[0].strip().endswith(";"):
+            continue
+        cand_start = idx + 1
         depth = 0
         opened = False
-        end_ln = min(n, hit_line + context_pad)
-        for k in range(best_start - 1, min(n, best_start - 1 + 260)):
+        end_ln = None
+        for k in range(cand_start - 1, min(n, cand_start - 1 + 650)):
             clean = _strip_comments_and_strings(lines[k])
             for ch in clean:
                 if ch == "{":
@@ -346,14 +381,15 @@ def extract_enclosing_cpp_slice(lines, hit_line: int, context_pad: int = 18, max
                         break
             if opened and depth <= 0:
                 break
-        if end_ln >= hit_line:
-            if end_ln - best_start + 1 > max_slice_lines:
-                # Keep function signature header + centered window around hit_line
+        if end_ln is None and opened and depth > 0:
+            end_ln = n
+        if end_ln is not None and cand_start <= hit_line <= end_ln:
+            if end_ln - cand_start + 1 > max_slice_lines:
                 half = (max_slice_lines - 4) // 2
-                w_start = max(best_start, hit_line - half)
+                w_start = max(cand_start, hit_line - half)
                 w_end = min(end_ln, w_start + max_slice_lines - 1)
-                return w_start, w_end, best_sym
-            return best_start, end_ln, best_sym
+                return w_start, w_end, sym_cand
+            return cand_start, end_ln, sym_cand
 
     s_fallback = max(1, hit_line - context_pad)
     e_fallback = min(n, hit_line + context_pad)

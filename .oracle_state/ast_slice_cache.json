@@ -1,13 +1,13 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-10 15:13:08",
+  "updated_at": "2026-12-10 17:00:27",
   "mode_a_seeds": {
     "245b82c93047268f50200c70": {
       "file": "src/control/InputManager.h",
       "symbol": "processInputs",
       "rule_id": "MFX-PARK-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -26,7 +26,7 @@
       "symbol": "processInputs",
       "rule_id": "MFX-SYNC-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -45,7 +45,7 @@
       "symbol": "channelMessageCallback",
       "rule_id": "MFX-SYNC-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -64,7 +64,7 @@
       "symbol": "channelMessageCallback",
       "rule_id": "MFX-SYNC-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -83,7 +83,7 @@
       "symbol": "channelMessageCallback",
       "rule_id": "MFX-SYNC-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "CONFIRMED",
         "severity": "P1-Freeze",
@@ -102,7 +102,7 @@
       "symbol": "global_or_block",
       "rule_id": "MFX-SYNC-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "CONFIRMED",
         "severity": "P1-Freeze",
@@ -121,7 +121,7 @@
       "symbol": "global_or_block",
       "rule_id": "MFX-INDEX-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -140,7 +140,7 @@
       "symbol": "global_or_block",
       "rule_id": "MFX-SYNC-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -159,7 +159,7 @@
       "symbol": "global_or_block",
       "rule_id": "MFX-INDEX-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -178,7 +178,7 @@
       "symbol": "global_or_block",
       "rule_id": "MFX-SYNC-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -197,7 +197,7 @@
       "symbol": "global_or_block",
       "rule_id": "MFX-INDEX-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -216,7 +216,7 @@
       "symbol": "global_or_block",
       "rule_id": "MFX-SYNC-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -235,7 +235,7 @@
       "symbol": "CriticalSectionGuard",
       "rule_id": "MFX-SYNC-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -254,7 +254,7 @@
       "symbol": "global_or_block",
       "rule_id": "MFX-SYNC-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -273,7 +273,7 @@
       "symbol": "commitDSPState",
       "rule_id": "MFX-INDEX-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -292,7 +292,7 @@
       "symbol": "commitDSPState",
       "rule_id": "MFX-SYNC-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -311,7 +311,7 @@
       "symbol": "executeLatencyCycle",
       "rule_id": "MFX-PARK-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -330,7 +330,7 @@
       "symbol": "executeSampleRateCycle",
       "rule_id": "MFX-PARK-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -349,7 +349,7 @@
       "symbol": "turnScreenOff",
       "rule_id": "MFX-PWR-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "CONFIRMED",
         "severity": "P1-Freeze",
@@ -368,7 +368,7 @@
       "symbol": "turnScreenOff",
       "rule_id": "MFX-SLEEP-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -387,7 +387,7 @@
       "symbol": "turnScreenOn",
       "rule_id": "MFX-PWR-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -406,7 +406,7 @@
       "symbol": "turnScreenOn",
       "rule_id": "MFX-SLEEP-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -425,7 +425,7 @@
       "symbol": "goToLightSleep",
       "rule_id": "MFX-PARK-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -444,7 +444,7 @@
       "symbol": "goToLightSleep",
       "rule_id": "MFX-SLEEP-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -463,7 +463,7 @@
       "symbol": "run",
       "rule_id": "MFX-ALLOC-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -482,7 +482,7 @@
       "symbol": "run",
       "rule_id": "MFX-INDEX-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -501,7 +501,7 @@
       "symbol": "run",
       "rule_id": "MFX-PARK-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -520,7 +520,7 @@
       "symbol": "run",
       "rule_id": "MFX-PARK-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -539,7 +539,7 @@
       "symbol": "global_or_block",
       "rule_id": "MFX-INDEX-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -558,7 +558,7 @@
       "symbol": "global_or_block",
       "rule_id": "MFX-INDEX-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -577,7 +577,7 @@
       "symbol": "global_or_block",
       "rule_id": "MFX-INDEX-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -596,7 +596,7 @@
       "symbol": "global_or_block",
       "rule_id": "MFX-INDEX-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -615,7 +615,7 @@
       "symbol": "setup",
       "rule_id": "MFX-PWR-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -634,7 +634,7 @@
       "symbol": "loop",
       "rule_id": "MFX-SLEEP-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -653,7 +653,7 @@
       "symbol": "loop",
       "rule_id": "MFX-PARK-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -672,7 +672,7 @@
       "symbol": "loop",
       "rule_id": "MFX-INDEX-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -691,7 +691,7 @@
       "symbol": "global_or_block",
       "rule_id": "MFX-PARK-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -710,7 +710,7 @@
       "symbol": "allocate",
       "rule_id": "MFX-ALLOC-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -729,7 +729,7 @@
       "symbol": "processBlock",
       "rule_id": "MFX-INDEX-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -748,7 +748,7 @@
       "symbol": "processBlock",
       "rule_id": "MFX-INDEX-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -767,7 +767,7 @@
       "symbol": "processBlock",
       "rule_id": "MFX-INDEX-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -786,7 +786,7 @@
       "symbol": "global_or_block",
       "rule_id": "MFX-INDEX-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -805,7 +805,7 @@
       "symbol": "__attribute__",
       "rule_id": "MFX-I2S-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -824,7 +824,7 @@
       "symbol": "__attribute__",
       "rule_id": "MFX-I2S-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -843,7 +843,7 @@
       "symbol": "__attribute__",
       "rule_id": "MFX-I2S-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -862,7 +862,7 @@
       "symbol": "process",
       "rule_id": "MFX-DSP-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -881,7 +881,7 @@
       "symbol": "allocateAll",
       "rule_id": "MFX-ALLOC-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -900,7 +900,7 @@
       "symbol": "LUTUpdateTask",
       "rule_id": "MFX-INDEX-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -919,7 +919,7 @@
       "symbol": "LUTUpdateTask",
       "rule_id": "MFX-SYNC-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -938,7 +938,7 @@
       "symbol": "process",
       "rule_id": "MFX-INDEX-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -957,7 +957,7 @@
       "symbol": "process",
       "rule_id": "MFX-INDEX-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -976,7 +976,7 @@
       "symbol": "allocateBuffers",
       "rule_id": "MFX-ALLOC-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -995,7 +995,7 @@
       "symbol": "executePhaseVocoder",
       "rule_id": "MFX-DSP-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -1014,7 +1014,7 @@
       "symbol": "executePhaseVocoder",
       "rule_id": "MFX-DSP-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -1033,7 +1033,7 @@
       "symbol": "global_or_block",
       "rule_id": "MFX-BLE-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -1052,7 +1052,7 @@
       "symbol": "global_or_block",
       "rule_id": "MFX-BLE-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -1071,7 +1071,7 @@
       "symbol": "handleDiscoveredDevice",
       "rule_id": "MFX-BLE-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -1092,7 +1092,7 @@
       "symbol": "handleDiscoveredDevice",
       "rule_id": "MFX-RT-HEAP-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -1113,7 +1113,7 @@
       "symbol": "onConnect",
       "rule_id": "MFX-BLE-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -1134,7 +1134,7 @@
       "symbol": "onDisconnect",
       "rule_id": "MFX-BLE-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -1153,7 +1153,7 @@
       "symbol": "onConnect",
       "rule_id": "MFX-BLE-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -1172,7 +1172,7 @@
       "symbol": "onDisconnect",
       "rule_id": "MFX-BLE-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -1191,7 +1191,7 @@
       "symbol": "initDualRole",
       "rule_id": "MFX-BLE-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -1210,7 +1210,7 @@
       "symbol": "process",
       "rule_id": "MFX-BLE-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -1229,7 +1229,7 @@
       "symbol": "global_or_block",
       "rule_id": "MFX-BLE-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -1248,7 +1248,7 @@
       "symbol": "getScan",
       "rule_id": "MFX-BLE-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -1267,7 +1267,7 @@
       "symbol": "global_or_block",
       "rule_id": "MFX-BLE-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -1286,7 +1286,7 @@
       "symbol": "global_or_block",
       "rule_id": "MFX-BLE-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -1307,7 +1307,7 @@
       "symbol": "global_or_block",
       "rule_id": "MFX-BLE-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -1328,7 +1328,7 @@
       "symbol": "global_or_block",
       "rule_id": "MFX-BLE-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -1349,7 +1349,7 @@
       "symbol": "enableChannels",
       "rule_id": "MFX-I2S-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -1368,7 +1368,7 @@
       "symbol": "initChannels",
       "rule_id": "MFX-I2S-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -1387,7 +1387,7 @@
       "symbol": "global_or_block",
       "rule_id": "MFX-FLASH-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -1406,7 +1406,7 @@
       "symbol": "ensureDSPPaused",
       "rule_id": "MFX-PARK-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -1425,7 +1425,7 @@
       "symbol": "usbMscWorkerTask",
       "rule_id": "MFX-PARK-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -1444,7 +1444,7 @@
       "symbol": "begin",
       "rule_id": "MFX-PWR-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -1463,7 +1463,7 @@
       "symbol": "begin",
       "rule_id": "MFX-TFT-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -1482,7 +1482,7 @@
       "symbol": "global_or_block",
       "rule_id": "MFX-TFT-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -1501,7 +1501,7 @@
       "symbol": "scanAndFlashRawPartition",
       "rule_id": "MFX-FLASH-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "CONFIRMED",
         "severity": "P1-Freeze",
@@ -1520,7 +1520,7 @@
       "symbol": "checkAndApplyUpdate",
       "rule_id": "MFX-ALLOC-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -1539,7 +1539,7 @@
       "symbol": "checkAndApplyUpdate",
       "rule_id": "MFX-FLASH-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -1558,7 +1558,7 @@
       "symbol": "checkAndApplyUpdate",
       "rule_id": "MFX-FLASH-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -1577,7 +1577,7 @@
       "symbol": "checkAndApplyUpdate",
       "rule_id": "MFX-FLASH-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -1596,7 +1596,7 @@
       "symbol": "MonoPolyStressTask",
       "rule_id": "MFX-INDEX-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -1653,7 +1653,7 @@
       "symbol": "turnScreenOff",
       "rule_id": "MFX-PWR-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_verdict": {
         "verdict": "SURVIVED_CONFIRMED",
         "final_severity": "P2-Risk",
@@ -1671,7 +1671,7 @@
       "symbol": "allocateAll",
       "rule_id": "MFX-ALLOC-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_verdict": {
         "verdict": "SURVIVED_CONFIRMED",
         "final_severity": "P0-Crash",
@@ -1687,7 +1687,7 @@
       "symbol": "channelMessageCallback",
       "rule_id": "MFX-SYNC-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 15:13:08",
+      "cached_at": "2026-12-10 17:00:27",
       "raw_verdict": {
         "verdict": "FALSIFIED_DISPROVEN",
         "final_severity": "NONE",
@@ -1696,6 +1696,42 @@
         "disproof_or_proof_summary": "The `setSampleRate` function is called outside of a spinlock in the `MidiEvent::SR_TOGGLE` case, as indicated by the comment `// NO CriticalSectionGuard here - setSampleRate uses vTaskDelay internally`. This ensures that blocking I2S DMA operations are not performed while holding a spinlock, preventing potential Interrupt WDT panics.",
         "counter_evidence_lines": [
           "src/control/MidiHandler.h:L0104"
+        ],
+        "final_fix": "NONE"
+      }
+    },
+    "916d613d1e3fd7009681b112": {
+      "file": "src/control/MidiHandler.h",
+      "symbol": "global_or_block",
+      "rule_id": "MFX-SYNC-001",
+      "model": "qwen2.5-coder-14b-instruct-mlx",
+      "cached_at": "2026-12-10 17:00:27",
+      "raw_verdict": {
+        "verdict": "FALSIFIED_DISPROVEN",
+        "final_severity": "NONE",
+        "confidence": "HIGH",
+        "fp_rule_applied": "FP-03",
+        "disproof_or_proof_summary": "The critical section in MidiHandler.h is scoped to variable updates only, and blocking MIDI sends are executed outside the spinlock. This prevents USB/BLE deadlocks as intended.",
+        "counter_evidence_lines": [
+          "src/control/MidiHandler.h:L0149-L0152"
+        ],
+        "final_fix": "NONE"
+      }
+    },
+    "dff5a2dc95c8af1e68614a22": {
+      "file": "src/control/MidiHandler.h",
+      "symbol": "channelMessageCallback",
+      "rule_id": "MFX-SYNC-001",
+      "model": "qwen2.5-coder-14b-instruct-mlx",
+      "cached_at": "2026-12-10 17:00:27",
+      "raw_verdict": {
+        "verdict": "FALSIFIED_DISPROVEN",
+        "final_severity": "NONE",
+        "confidence": "HIGH",
+        "fp_rule_applied": "FP-03",
+        "disproof_or_proof_summary": "The critical section in MidiHandler.h is scoped to variable updates only, and blocking MIDI sends are executed outside the spinlock. This prevents USB/BLE deadlocks as intended.",
+        "counter_evidence_lines": [
+          "src/control/MidiHandler.h:L0149-L0152"
         ],
         "final_fix": "NONE"
       }

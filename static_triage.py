@@ -35,6 +35,7 @@ from audit_source_verifier import (
     GENERIC_SCHEMA_ECHO_RE,
     RepoTruthIndex,
     derive_concrete_trigger,
+    normalize_false_positive_rationale,
     strip_cpp_comments,
     verify_finding_against_repo,
 )
@@ -704,7 +705,12 @@ def validate_and_repair_triage_decisions(decisions, batch: dict, scan_data: dict
         d["seed_id"] = sid
         d["rule_id"] = sd["rule_id"]
         d["file"] = sd["file"]
-        d["symbol"] = sd["symbol"]
+        resolved_sym = sd["symbol"]
+        if resolved_sym in ("__attribute__", "__attribute", "global_or_block", ""):
+            _, _, enc_fn, _ = repo_idx.get_enclosing_function_span(sd["file"], sd["hit_lines"][0])
+            if enc_fn:
+                resolved_sym = enc_fn
+        d["symbol"] = resolved_sym
         sl_min = int(sd.get("slice_line_start") or sd["hit_lines"][0])
         sl_max = int(sd.get("slice_line_end") or sd["hit_lines"][-1])
         f_max = repo_idx.max_line(sd["file"]) or sl_max
@@ -717,11 +723,12 @@ def validate_and_repair_triage_decisions(decisions, batch: dict, scan_data: dict
             d["line_start"] = raw_ls
             d["line_end"] = raw_le
 
-        concrete_trig = derive_concrete_trigger(sd["file"], sd["symbol"], sd["rule_id"], sd.get("hit_preview", ""))
+        concrete_trig = derive_concrete_trigger(sd["file"], d["symbol"], sd["rule_id"], sd.get("hit_preview", ""))
         if (not str(d.get("trigger") or "").strip()) or GENERIC_SCHEMA_ECHO_RE.search(str(d.get("trigger") or "")):
             d["trigger"] = concrete_trig
-        if (not str(d.get("mechanism") or "").strip()) or GENERIC_SCHEMA_ECHO_RE.search(str(d.get("mechanism") or "")):
-            d["mechanism"] = sd["rule_description"]
+        if str(d.get("verdict") or "").strip().upper() != "FALSE_POSITIVE":
+            if (not str(d.get("mechanism") or "").strip()) or GENERIC_SCHEMA_ECHO_RE.search(str(d.get("mechanism") or "")):
+                d["mechanism"] = sd["rule_description"]
         if GENERIC_SCHEMA_ECHO_RE.search(str(d.get("fix") or "")):
             d["fix"] = "NONE"
 
@@ -820,7 +827,7 @@ def validate_and_repair_triage_decisions(decisions, batch: dict, scan_data: dict
                     al_lines = alloc_info["alloc_lines"] or sd["hit_lines"]
                     d["verdict"] = "CONFIRMED"
                     d["severity"] = "P0-Crash"
-                    d["title"] = f"Unchecked nullptr on heap_caps_aligned_alloc in {sd['symbol']}() ({len(ung)} unguarded table pointers)"
+                    d["title"] = f"Unchecked nullptr on heap_caps_aligned_alloc in {d['symbol']}() ({len(ung)} unguarded table pointers)"
                     d["line_start"] = int(al_lines[0])
                     d["line_end"] = int(al_lines[-1])
                     d["fp_exemption"] = "NONE"
@@ -834,6 +841,22 @@ def validate_and_repair_triage_decisions(decisions, batch: dict, scan_data: dict
                     d["fix"] = f"if ({cond_expr}) {{ while (1) {{ vTaskDelay(pdMS_TO_TICKS(100)); }} }}"
                     print(f"[GUARD] Confirmed unguarded allocations {ung[:4]} on {sid} ({sd['file']})", file=sys.stderr)
 
+            elif sd["rule_id"] == "MFX-DSP-001":
+                simd_info = repo_idx.verify_simd_buffer_alignment(sd["file"], d["line_start"], d["symbol"])
+                if simd_info["has_unaligned_alloc"]:
+                    d["verdict"] = "CONFIRMED"
+                    d["severity"] = "P0-Crash"
+                    d["fp_exemption"] = "NONE"
+                    d["title"] = f"Unaligned (<16-byte) float buffer passed to ESP-DSP SIMD in {d['symbol']}()"
+                    d["mechanism"] = simd_info["proof"]
+                    d["fix"] = "Allocate ESP-DSP SIMD buffers via heap_caps_aligned_alloc(16, ...) or alignas(16) and null-check before use."
+                elif not simd_info["proven_safe"]:
+                    d["verdict"] = "NEEDS_CROSS_FILE_CHECK"
+                    d["severity"] = sd["default_severity"]
+                    d["fp_exemption"] = "NONE"
+                    d["mechanism"] = simd_info["proof"]
+                    d["cross_file_targets"] = simd_info["cross_files"] or d.get("cross_file_targets") or ["AudioBufferManager.h"]
+
         if str(d.get("verdict") or "").upper() == "FALSE_POSITIVE":
             d["severity"] = "NONE"
             d["fix"] = "NONE"
@@ -843,9 +866,9 @@ def validate_and_repair_triage_decisions(decisions, batch: dict, scan_data: dict
                 d["fp_exemption"] = m_fp.group(1).upper()
             elif not raw_fp or len(raw_fp) > 28 or raw_fp.lower() in ("none", "false", "n/a"):
                 d["fp_exemption"] = (sd.get("fp_ref") or "Safe guard").split("/")[0].strip()
-            mech_s = str(d.get("mechanism") or "").strip()
-            if not mech_s or mech_s.lower() in ("none", "n/a", "safe"):
-                d["mechanism"] = f"Verified safe under {d['fp_exemption']} ({sd['rule_id']}) in {sd['symbol']}()."
+            norm_fp, norm_mech = normalize_false_positive_rationale(sd, d, repo_idx)
+            d["fp_exemption"] = norm_fp
+            d["mechanism"] = norm_mech
         repaired.append(d)
     return repaired
 

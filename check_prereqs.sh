@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Zero-VRAM Prerequisites & Environment Doctor (v17)
+# Zero-VRAM Prerequisites & Environment Doctor (v18)
 # Checks Python 3.10+, audit scripts, firmware repository, headless LM Studio CLI,
 # downloaded 14B MLX model, passwordless VRAM sudoers scripts, optional scanners,
 # and Tavily/SearXNG web-verification readiness without modifying VRAM or loading LLMs.

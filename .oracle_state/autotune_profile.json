@@ -2,10 +2,10 @@
   "schema_version": "1.0.0",
   "oracle_verified": true,
   "mode_a_target_tokens": 13200,
-  "mode_b_target_tokens": 10000,
+  "mode_b_target_tokens": 9600,
   "mode_a_reload_every": 3,
   "mode_b_reload_every": 2,
   "frequency_penalty": 0.15,
-  "last_reason": "Mode A single VM pressure spike (min=16%, lvl4=1) -> reload_every=3; Mode B tight RAM (min=13%, lvl4=0) -> lowered token cap & reload=2",
-  "updated_at": "2026-12-10 15:13:08"
+  "last_reason": "Mode B tight RAM (min=13%, lvl4=0) -> lowered token cap & reload=2",
+  "updated_at": "2026-12-10 17:00:27"
 }

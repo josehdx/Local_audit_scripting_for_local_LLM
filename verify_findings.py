@@ -237,37 +237,127 @@ def extract_findings(report_text):
     return parse_markdown_findings(report_text)
 
 
-def build_web_query(finding):
+_REPO_PRIVATE_IDENT_RE = re.compile(
+    r"\b(?:"
+    r"FP-0[1-6]|MFX-[A-Z0-9-]+|CAND-\d+|SEED-\d+|TARGET_LILYGO|TARGET_BANANA|"
+    r"hannLUT|lfoLUT|synthLUT|pitchSincLUT|apf1Buffer|apf2Buffer|"
+    r"allocateAll|generateStaticTables|turnScreenOff|turnScreenOn|goToLightSleep|"
+    r"channelMessageCallback|setSampleRate|targetSr|paramMux|MidiRouter|"
+    r"AudioDSPTask|LUTUpdateTask|SystemBootloader|AudioBufferManager|LUTManager"
+    r")\b",
+    re.IGNORECASE,
+)
+
+_BOARD_PIN_CLAIM_RE = re.compile(
+    r"\b(?:GPIO\s*(?:15|38|4|14|0)|PWR_EN|ESP_LCD_BLK|TFT_BL|ST7789|BAT_ADC|AW9364|AP2112K|TP4065|diode\s+D1)\b",
+    re.IGNORECASE,
+)
+
+_CJK_RE = re.compile(r"[\u4e00-\u9fff]")
+_LEGACY_IDF_URL_RE = re.compile(r"/esp-idf/[^/]+/v[34]\.[0-9]+", re.IGNORECASE)
+_WAVESHARE_HOST_RE = re.compile(r"waveshare\.(?:net|com)|waveshareteam", re.IGNORECASE)
+
+
+def is_board_hardware_finding(finding: dict) -> bool:
+    return bool(_BOARD_PIN_CLAIM_RE.search(finding.get("body", "")))
+
+
+def build_web_query(finding: dict) -> str:
     body = finding["body"]
     parts = [p.strip() for p in re.split(r"\s+\|\s+", body)]
     title = parts[0] if parts else body
     mech = parts[3] if len(parts) >= 4 else ""
 
+    is_board_hw = is_board_hardware_finding(finding)
+
+    if is_board_hw and re.search(r"GPIO\s*15", body, re.I) and re.search(r"GPIO\s*38|ESP_LCD_BLK|TFT_BL", body, re.I):
+        return (
+            "LilyGO T-Display-S3 ESP32-S3 GPIO 15 PWR_EN GPIO 38 LCD_BL backlight "
+            "USB power battery ST7789 pinout schematic"
+        )
+
     symbols = re.findall(
         r"\b(?:i2s_[a-z0-9_]+|adc_continuous_[a-z0-9_]+|esp_light_sleep_[a-z0-9_]+|"
         r"esp_task_wdt_[a-z0-9_]+|dsps_[a-z0-9_]+|dspi_[a-z0-9_]+|NimBLE[A-Za-z0-9_]*|"
         r"TFT_eSPI|ST7789|TinyUSB|Control_Surface|AW9364\w*|AP2112K|TP4065|W25Q128\w*|xTaskCreate\w*|"
-        r"portENTER_CRITICAL\w*|ps_malloc|heap_caps_aligned_alloc|heap_caps_malloc|StoreProhibited|GPIO\s*\d+)\b",
+        r"portENTER_CRITICAL\w*|spinlock|Interrupt\s+WDT|ps_malloc|heap_caps_aligned_alloc|"
+        r"heap_caps_malloc|StoreProhibited|LoadProhibited|GPIO\s*\d+)\b",
         body,
+        flags=re.IGNORECASE,
     )
-    sym_str = " ".join(dict.fromkeys(symbols[:5]))
-    clean_mech = re.sub(r"\bsrc/[A-Za-z0-9_./-]+(?::L?\d+(?:-L?\d+)?)?:?", " ", mech)
-    core = f"{title} {sym_str} {clean_mech[:95]}".strip()
-    core = re.sub(r"[`*\"'|]", " ", core)
+    dedup_syms = []
+    seen_s = set()
+    for s in symbols:
+        sl = re.sub(r"\s+", " ", s).strip()
+        if sl.lower() not in seen_s:
+            seen_s.add(sl.lower())
+            dedup_syms.append(sl)
+
+    def _scrub(text: str) -> str:
+        t = re.sub(r"\b(?:src|include)/[A-Za-z0-9_./-]+(?::L?\d+(?:-L?\d+)?)?:?", " ", text)
+        t = re.sub(r"\(\d+\s+unguarded[^)]*\)", " ", t, flags=re.IGNORECASE)
+        t = _REPO_PRIVATE_IDENT_RE.sub(" ", t)
+        t = re.sub(r"\bL\d{3,5}(?:-L\d{3,5})?\b", " ", t)
+        t = re.sub(r"[`*\"'|()\[\]{};,]+", " ", t)
+        return re.sub(r"\s+", " ", t).strip()
+
+    clean_title = _scrub(title)
+    clean_mech = _scrub(mech)[:115].rsplit(" ", 1)[0] if len(_scrub(mech)) > 115 else _scrub(mech)
+    prefix = "LilyGO T-Display-S3 ESP32-S3" if is_board_hw else "ESP32-S3 ESP-IDF"
+    sym_str = " ".join(s for s in dedup_syms[:5] if s.lower() not in clean_title.lower())
+    core = " ".join(p for p in (prefix, clean_title, sym_str, clean_mech) if p)
     core = re.sub(r"\s+", " ", core).strip()
-    if "esp32" not in core.lower() and "esp-idf" not in core.lower():
-        core = f"ESP32-S3 ESP-IDF v6.1.1 {core}"
-    return core[:240]
+    return core[:230]
 
 
-def search_tavily(query, api_key, max_results=4):
-    payload = json.dumps({
+def _filter_and_rank_web_results(raw_items: list[dict], max_results: int = 4, board_hw: bool = False) -> list[dict]:
+    scored = []
+    seen_urls = set()
+    for idx, item in enumerate(raw_items):
+        title = str(item.get("title", "")).strip()
+        url = str(item.get("url", "")).strip()
+        snippet = str(item.get("content") or item.get("snippet") or "").strip()[:450]
+        if not url:
+            continue
+        if board_hw and _WAVESHARE_HOST_RE.search(url + " " + title):
+            continue
+        norm_key = re.sub(r"^https?://", "", url.lower()).rstrip("/")
+        if norm_key in seen_urls:
+            continue
+        seen_urls.add(norm_key)
+
+        score = 100 - idx * 3
+        is_cjk = bool("/zh_cn/" in url.lower() or _CJK_RE.search(title) or len(_CJK_RE.findall(snippet)) >= 6)
+        is_legacy_idf = bool(_LEGACY_IDF_URL_RE.search(url))
+        if is_cjk:
+            score -= 65
+        if is_legacy_idf:
+            score -= 30
+        if "docs.espressif.com/projects/esp-idf/en/" in url.lower() and not is_legacy_idf:
+            score += 35
+        if board_hw and re.search(r"lilygo|t-display-s3|xinyuan", (url + " " + title + " " + snippet), re.I):
+            score += 45
+        scored.append((score, is_cjk, {"title": title, "url": url, "snippet": snippet}))
+
+    scored.sort(key=lambda x: x[0], reverse=True)
+    english_non_cjk = [r for _, is_cjk, r in scored if not is_cjk]
+    if len(english_non_cjk) >= min(2, max_results):
+        return english_non_cjk[:max_results]
+    return [r for _, _, r in scored[:max_results]]
+
+
+def search_tavily(query, api_key, max_results=4, board_hw=False):
+    fetch_count = max(8, max_results * 2)
+    req_obj = {
         "api_key": api_key,
         "query": query,
         "search_depth": "basic",
-        "max_results": max_results,
+        "max_results": fetch_count,
         "include_answer": True,
-    }).encode("utf-8")
+    }
+    if board_hw:
+        req_obj["exclude_domains"] = ["docs.waveshare.net", "docs.waveshare.com", "waveshare.com"]
+    payload = json.dumps(req_obj).encode("utf-8")
     req = urllib.request.Request(
         "https://api.tavily.com/search",
         data=payload,
@@ -275,13 +365,7 @@ def search_tavily(query, api_key, max_results=4):
     )
     with urllib.request.urlopen(req, timeout=25) as resp:
         data = json.loads(resp.read().decode("utf-8"))
-    results = []
-    for item in data.get("results", [])[:max_results]:
-        results.append({
-            "title": str(item.get("title", "")).strip(),
-            "url": str(item.get("url", "")).strip(),
-            "snippet": str(item.get("content", "")).strip()[:450],
-        })
+    results = _filter_and_rank_web_results(data.get("results", []), max_results=max_results, board_hw=board_hw)
     return {
         "engine": "tavily",
         "answer": str(data.get("answer") or "").strip(),
@@ -289,23 +373,17 @@ def search_tavily(query, api_key, max_results=4):
     }
 
 
-def search_searxng(query, base_url, max_results=4):
-    qs = urllib.parse.urlencode({"q": query, "format": "json"})
+def search_searxng(query, base_url, max_results=4, board_hw=False):
+    qs = urllib.parse.urlencode({"q": query, "format": "json", "language": "en"})
     url = f"{base_url.rstrip('/')}/search?{qs}"
     req = urllib.request.Request(url, headers={"Accept": "application/json"})
     with urllib.request.urlopen(req, timeout=20) as resp:
         data = json.loads(resp.read().decode("utf-8"))
-    results = []
-    for item in data.get("results", [])[:max_results]:
-        results.append({
-            "title": str(item.get("title", "")).strip(),
-            "url": str(item.get("url", "")).strip(),
-            "snippet": str(item.get("content", "")).strip()[:450],
-        })
+    results = _filter_and_rank_web_results(data.get("results", []), max_results=max_results, board_hw=board_hw)
     return {"engine": "searxng", "answer": "", "results": results}
 
 
-def run_web_search(query, engine, tavily_key, searxng_url, max_results=4):
+def run_web_search(query, engine, tavily_key, searxng_url, max_results=4, board_hw=False):
     order = []
     if engine == "tavily":
         order = ["tavily"]
@@ -322,8 +400,8 @@ def run_web_search(query, engine, tavily_key, searxng_url, max_results=4):
             if eng == "tavily":
                 if not tavily_key:
                     raise RuntimeError("TAVILY_API_KEY not set")
-                return search_tavily(query, tavily_key, max_results=max_results)
-            return search_searxng(query, searxng_url, max_results=max_results)
+                return search_tavily(query, tavily_key, max_results=max_results, board_hw=board_hw)
+            return search_searxng(query, searxng_url, max_results=max_results, board_hw=board_hw)
         except Exception as exc:
             errors.append(f"{eng}: {exc}")
     return {"engine": "none", "answer": "", "results": [], "error": "; ".join(errors)}
@@ -508,7 +586,7 @@ def main():
         if os.path.isfile(os.path.join(args.audit_root, "SUITE_VERSION.txt"))
         else os.path.join(SCRIPT_DIR, "SUITE_VERSION.txt")
     )
-    suite_ver = open(suite_ver_p, "r", encoding="utf-8").read().strip() if os.path.isfile(suite_ver_p) else "v17"
+    suite_ver = open(suite_ver_p, "r", encoding="utf-8").read().strip() if os.path.isfile(suite_ver_p) else "v18"
     lines = [
         f"# MultiFX Web-Verified Audit Report ({args.approach} — {suite_ver})",
         "",
@@ -516,7 +594,7 @@ def main():
         f"- **Source Report:** `{report_path}`",
         f"- **Findings Extracted:** {len(findings)}",
         f"- **Search Engine Mode:** `{args.engine}` (Tavily key detected: `{'yes' if tavily_key else 'no'}`)",
-        f"- **Adjudicator LLM:** `{llm_model or 'none (web evidence only)'}`",
+        f"- **Adjudicator LLM:** `{llm_model or 'none (web evidence + Tavily synthesis)'}`",
         "",
         "---",
         "",
@@ -526,12 +604,29 @@ def main():
         lines.append("No `[P0-Crash]`, `[P1-Freeze]`, `[P2-Risk]`, or `UNVERIFIED` findings were extracted from the report.")
     else:
         for idx, item in enumerate(findings, 1):
+            board_hw = is_board_hardware_finding(item)
             query = build_web_query(item)
-            print(f"[{idx}/{len(findings)}] Stage {item['stage']} -> searching: {query}")
-            sdata = run_web_search(query, args.engine, tavily_key, args.searxng_url, max_results=args.max_results)
+            print(f"[{idx}/{len(findings)}] {item['severity']} -> searching: {query}")
+            sdata = run_web_search(
+                query, args.engine, tavily_key, args.searxng_url, max_results=args.max_results, board_hw=board_hw
+            )
 
-            lines.append(f"## {idx}. Stage {item['stage']} — {item['raw']}")
+            f_parts = [p.strip() for p in re.split(r"\s+\|\s+", item["body"])]
+            f_title = f_parts[0] if f_parts else item["raw"]
+            f_loc = f_parts[1] if len(f_parts) >= 2 else (f"`{item['file_path']}`" if item.get("file_path") else "")
+            f_trig = f_parts[2] if len(f_parts) >= 3 else ""
+            f_mech = f_parts[3] if len(f_parts) >= 4 else ""
+            f_fix = f_parts[4] if len(f_parts) >= 5 else ""
+            stage_prefix = f"Stage {item['stage']} — " if item.get("stage") and item["stage"] != "Report" else ""
+            hdr_loc = f" ({f_loc})" if f_loc else ""
+            lines.append(f"## {idx}. {stage_prefix}[{item['severity']}] {f_title}{hdr_loc}")
             lines.append("")
+            if f_trig:
+                lines.append(f"- **Trigger:** {f_trig}")
+            if f_mech:
+                lines.append(f"- **Audit Proof / Mechanism:** {f_mech}")
+            if f_fix:
+                lines.append(f"- **Proposed C++ Fix:** `{f_fix.strip('`')}`")
             lines.append(f"- **Web Query:** `{query}` (engine: `{sdata.get('engine')}`)")
             if sdata.get("error"):
                 lines.append(f"- **Search Error:** `{sdata['error']}`")
@@ -543,6 +638,8 @@ def main():
                     lines.append(verdict)
                 except Exception as exc:
                     lines.append(f"- **LLM Adjudication Error:** `{exc}`")
+            elif sdata.get("answer"):
+                lines.append(f"- **Web Evidence Synthesis ({sdata.get('engine', 'tavily').title()}):** {sdata['answer']}")
 
             if sdata.get("results"):
                 lines.append("")

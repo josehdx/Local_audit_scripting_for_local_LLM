@@ -604,6 +604,14 @@ def parse_memory_log_metrics(mem_log_path: str) -> dict:
     reloads = len(re.findall(r"MLX RELOAD START", txt))
     timestamps = re.findall(r"===\s*(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\s*===", txt)
 
+    lvl4_low_ram = 0
+    for sample_blk in txt.split("=== ")[1:]:
+        m_lvl = re.search(r"kern\.memorystatus_level:\s*(\d+)", sample_blk)
+        m_prs = re.search(r"kern\.memorystatus_vm_pressure_level:\s*(\d+)", sample_blk)
+        if m_prs and int(m_prs.group(1)) == 4:
+            if (not m_lvl) or int(m_lvl.group(1)) < 20:
+                lvl4_low_ram += 1
+
     runtime_sec = 0
     if len(timestamps) >= 2:
         try:
@@ -622,6 +630,7 @@ def parse_memory_log_metrics(mem_log_path: str) -> dict:
         "max_free_pct": max(levels) if levels else None,
         "pressure_lvl2": pressures.count(2),
         "pressure_lvl4": pressures.count(4),
+        "pressure_lvl4_low_ram": lvl4_low_ram,
         "swap_start_mb": round(used_swaps[0], 1) if used_swaps else 0.0,
         "swap_peak_mb": round(max(used_swaps), 1) if used_swaps else 0.0,
         "swap_delta_mb": round(max(used_swaps) - used_swaps[0], 1) if len(used_swaps) >= 2 else 0.0,
@@ -768,14 +777,15 @@ def evaluate_and_autotune(audit_root: str, repo_root: str) -> dict:
     if not all_a_cached and not mem_a.get("is_cached_fastpath") and mem_a.get("exists") and mem_a.get("min_free_pct") is not None:
         min_a = mem_a["min_free_pct"]
         lvl4_a = mem_a.get("pressure_lvl4", 0)
+        lvl4_low_a = mem_a.get("pressure_lvl4_low_ram", lvl4_a)
         oom_a = lms_a.get("oom_errors", 0)
         if oom_a > 0 or min_a < 14 or lvl4_a >= 3:
             proposed["mode_a_target_tokens"] = _clamp(int(cur["mode_a_target_tokens"]) - 1000, "mode_a_target_tokens")
             proposed["mode_a_reload_every"] = _clamp(min(int(cur["mode_a_reload_every"]), 2), "mode_a_reload_every")
             reasons.append(f"Mode A tight RAM (min={min_a}%, lvl4={lvl4_a}, oom={oom_a}) -> lowered token cap & reload=2")
-        elif min_a < 17 or lvl4_a >= 1:
+        elif min_a < 16 or lvl4_low_a >= 1 or lvl4_a >= 2:
             proposed["mode_a_reload_every"] = _clamp(min(int(cur["mode_a_reload_every"]), 3), "mode_a_reload_every")
-            reasons.append(f"Mode A single VM pressure spike (min={min_a}%, lvl4={lvl4_a}) -> reload_every={proposed['mode_a_reload_every']}")
+            reasons.append(f"Mode A low-RAM VM pressure spike (min={min_a}%, lvl4_low_ram={lvl4_low_a}/{lvl4_a}) -> reload_every={proposed['mode_a_reload_every']}")
         elif min_a >= 24 and lvl4_a == 0 and mem_a.get("pressure_lvl2", 0) <= 5:
             proposed["mode_a_reload_every"] = _clamp(5, "mode_a_reload_every")
             reasons.append(f"Mode A abundant RAM headroom (min={min_a}%, lvl4=0) -> reload_every=5")
@@ -872,6 +882,52 @@ def bootstrap_cache_from_existing_logs(audit_root: str, repo_root: str) -> dict:
                     "raw_decision": by_sid[sid],
                 }
                 a_seeded += 1
+
+        if os.path.isdir(os.path.join(repo_root, "src")):
+            try:
+                import static_triage as _st_live
+                rules_cfg_p = os.path.join(audit_root, "static_audit_rules.json")
+                if os.path.isfile(rules_cfg_p):
+                    rules_cfg = _st_live.load_static_rules(rules_cfg_p)
+                    fresh_scan = _st_live.scan_repository_for_seeds(repo_root, rules_cfg)
+                    fresh_slices = {sl["slice_id"]: sl for sl in fresh_scan.get("slices", [])}
+                    rec_by_loc = {}
+                    for bf in batch_files:
+                        bdoc = json.load(open(bf, "r", encoding="utf-8"))
+                        bm_id = bdoc.get("model", DEFAULT_MODEL_ID)
+                        if str(bm_id).startswith("fixture-"):
+                            continue
+                        parsed = extract_json_payload(bdoc.get("raw_response", ""))
+                        r_list = _st_live.normalize_parsed_triage_decisions(parsed, bdoc.get("seed_ids", []))
+                        for idx_r, rd in enumerate(r_list or []):
+                            sid_r = str(rd.get("seed_id") or "").strip().upper()
+                            if not sid_r and idx_r < len(bdoc.get("seed_ids", [])):
+                                sid_r = bdoc["seed_ids"][idx_r]
+                            orig_sd = seed_by_id.get(sid_r)
+                            if orig_sd:
+                                loc_k = (orig_sd["file"], orig_sd["rule_id"], tuple(orig_sd.get("hit_lines") or []))
+                                rec_by_loc[loc_k] = (bm_id, rd)
+                    for f_sd in fresh_scan.get("seeds", []):
+                        loc_k = (f_sd["file"], f_sd["rule_id"], tuple(f_sd.get("hit_lines") or []))
+                        if loc_k not in rec_by_loc:
+                            continue
+                        bm_id, rd_orig = rec_by_loc[loc_k]
+                        f_sl = fresh_slices.get(f_sd["slice_id"], {})
+                        ck_fresh = compute_mode_a_seed_key(f_sd, f_sl.get("slice_text", ""), docs["rules_sha"], docs["hw_ref_sha"], bm_id)
+                        if ck_fresh not in seed_pool:
+                            rd_copy = dict(rd_orig)
+                            rd_copy["seed_id"] = f_sd["seed_id"]
+                            seed_pool[ck_fresh] = {
+                                "file": f_sd["file"],
+                                "symbol": f_sd["symbol"],
+                                "rule_id": f_sd["rule_id"],
+                                "model": normalize_model_stem(bm_id),
+                                "cached_at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                                "raw_decision": rd_copy,
+                            }
+                            a_seeded += 1
+            except Exception:
+                pass
 
     adv_runs = sorted(glob.glob(os.path.join(audit_root, "logs_adversarial", "runs", "run_*")))
     if adv_runs and os.path.isdir(os.path.join(repo_root, "src")):
@@ -1024,8 +1080,9 @@ def generate_master_dashboard(audit_root: str, repo_root: str, tune_result: dict
                     if r.get("cache_hit"):
                         cached_calls += 1
                     u = r.get("usage") or {}
-                    if u.get("total_tokens"):
-                        toks.append(int(u["total_tokens"]))
+                    per_call_t = u.get("peak_call_tokens") or u.get("total_tokens")
+                    if per_call_t:
+                        toks.append(int(per_call_t))
                     comp_toks += int(u.get("completion_tokens") or 0)
                     dur_ms += int(r.get("duration_ms") or 0)
                 s_n = sum(1 for r in res if r.get("skeptic", {}).get("verdict") in ("SURVIVED_CONFIRMED", "DOWNGRADED"))

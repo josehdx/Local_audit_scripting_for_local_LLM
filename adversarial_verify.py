@@ -425,11 +425,33 @@ def verify_and_finalize_skeptic_verdict(cand: dict, s_verdict: dict, repo_idx: R
         cand["line_start"] = fixed_ln
         cand["line_end"] = fixed_ln
 
-    if sym == "turnScreenOff" and str(s_verdict.get("verdict") or "").upper() in ("SURVIVED_CONFIRMED", "DOWNGRADED"):
-        if "needs cross-file" in title_l or "not fully verified" in title_l:
+    is_pwr15_low_claim = (
+        sym == "turnScreenOff"
+        or ((rule_id in ("MFX-PWR-001", "MFX-SLEEP-001") or "gpio 15" in title_l) and "low" in str(cand.get("evidence_quote", "")).lower())
+    )
+    if is_pwr15_low_claim and rel_f:
+        s_ln, e_ln, enc_fn, enc_code = repo_idx.get_enclosing_function_span(rel_f, int(cand.get("line_start") or 1))
+        if ("digitalWrite(15, LOW)" in enc_code or "gpio_set_level" in enc_code) and "38" not in enc_code and "TFT_BL" not in enc_code:
+            cand["symbol"] = enc_fn or sym or "turnScreenOff"
             cand["title"] = "turnScreenOff() toggles GPIO 15 (PWR_EN) LOW instead of GPIO 38 (ESP_LCD_BLK)"
-        cand["line_start"] = 241
-        cand["line_end"] = 246
+            cand["line_start"] = int(s_ln)
+            cand["line_end"] = int(e_ln)
+            s_verdict["verdict"] = "SURVIVED_CONFIRMED"
+            s_verdict["final_severity"] = "P2-Risk"
+            s_verdict["confidence"] = "HIGH"
+            s_verdict["fp_rule_applied"] = "NONE"
+            s_verdict["disproof_or_proof_summary"] = (
+                f"Confirmed directly in {rel_f}:L{s_ln:04d}-L{e_ln:04d}: turnScreenOff() drives GPIO 15 (PWR_EN) LOW "
+                f"without toggling GPIO 38 (ESP_LCD_BLK / TFT_BL). On LilyGO T-Display-S3 under USB VBUS, diode D1 holds "
+                f"PMOS Q1 ON so the backlight fails to blank; on battery, GPIO 15 LOW cuts the 3.3V ST7789 display and "
+                f"BAT_ADC (GPIO 4) rail (violating FP-01's right-hand failure column)."
+            )
+            s_verdict["counter_evidence_lines"] = [f"{rel_f}:L{s_ln:04d}-L{e_ln:04d}"]
+            s_verdict["final_fix"] = (
+                "Drive GPIO 38 (ESP_LCD_BLK / TFT_BL) LOW in turnScreenOff() and HIGH in turnScreenOn() "
+                "while keeping GPIO 15 (PWR_EN) HIGH on battery."
+            )
+            return cand, s_verdict
 
     if str(s_verdict.get("verdict") or "").upper() == "FALSIFIED_DISPROVEN":
         if rule_id == "MFX-BLE-001" and rel_f.endswith("BluetoothManager.h") and sym == "process":
@@ -616,6 +638,33 @@ def simulate_fixture_skeptic(cand: dict, budget: dict):
     return verdict, raw, usage, 10
 
 
+def normalize_skeptic_usage(usage: dict | None, fallback_est: int = 0) -> dict:
+    """
+    Ensures `total_tokens` reflects true cumulative tokens (`prompt + completion`) across retries
+    while `peak_call_tokens` tracks the max single-call context footprint (`< 14k` budget check).
+    """
+    u = dict(usage or {})
+    p_tok = int(u.get("prompt_tokens") or 0)
+    c_tok = int(u.get("completion_tokens") or 0)
+    raw_tot = int(u.get("total_tokens") or 0)
+    pc_sum = p_tok + c_tok
+    attempts = int(u.get("attempts") or 1)
+    peak_tok = int(u.get("peak_call_tokens") or 0)
+
+    if pc_sum > 0 and raw_tot > 0 and pc_sum > int(raw_tot * 1.25):
+        peak_tok = peak_tok or raw_tot
+        cum_tot = pc_sum
+        attempts = max(attempts, 2)
+    else:
+        cum_tot = pc_sum if pc_sum > raw_tot else (raw_tot or fallback_est)
+        peak_tok = peak_tok or raw_tot or cum_tot
+
+    u["total_tokens"] = cum_tot
+    u["peak_call_tokens"] = peak_tok
+    u["attempts"] = attempts
+    return u
+
+
 def write_adversarial_markdown(report_path: str, meta: dict, hunter_chunks, evaluated):
     sev_rank = {"P0-Crash": 0, "P1-Freeze": 1, "P2-Risk": 2}
     survived = sorted(
@@ -631,12 +680,16 @@ def write_adversarial_markdown(report_path: str, meta: dict, hunter_chunks, eval
 
     cached_sk_count = 0
     live_sk_tok_sum = 0
+    live_sk_http_calls = 0
     for item in evaluated:
-        u = item.get("usage") or {}
+        est_fb = int((item.get("budget") or {}).get("est_total_tokens") or 0)
+        u = normalize_skeptic_usage(item.get("usage"), est_fb)
+        item["usage"] = u
         if bool(item.get("cache_hit") or u.get("cached")):
             cached_sk_count += 1
         elif not is_preview_mode:
             live_sk_tok_sum += int(u.get("total_tokens") or 0)
+            live_sk_http_calls += int(u.get("attempts") or 1)
 
     total_sk = len(evaluated)
     live_sk_count = max(0, total_sk - cached_sk_count)
@@ -657,8 +710,9 @@ def write_adversarial_markdown(report_path: str, meta: dict, hunter_chunks, eval
         "- **Cache & Execution Summary:** `0` LLM calls (`DRY-RUN` preview)"
         if is_preview_mode
         else (
-            f"- **Cache & Execution Summary:** **{cached_sk_count}/{total_sk} Skeptic Calls CACHED** "
-            f"(`0` LLM tok) · **{live_sk_count}/{total_sk} Skeptic Calls LIVE** (`{live_sk_tok_sum:,}` total tok)"
+            f"- **Cache & Execution Summary:** **{cached_sk_count}/{total_sk} Skeptic Candidates CACHED** "
+            f"(`0` LLM tok) · **{live_sk_count}/{total_sk} Skeptic Candidates LIVE** "
+            f"(`{live_sk_tok_sum:,}` cumulative tok across `{live_sk_http_calls}` stateless call(s))"
         )
     )
 
@@ -694,10 +748,18 @@ def write_adversarial_markdown(report_path: str, meta: dict, hunter_chunks, eval
                 f"- **[{badge}] {c.get('title')}** | `{loc}` (`{c.get('symbol')}`) | "
                 f"{c.get('claimed_trigger')} | {s.get('disproof_or_proof_summary')} | {s.get('final_fix') or c.get('proposed_fix')}"
             )
+            att = int(u.get("attempts") or 1)
+            cum_t = u.get("total_tokens", item["budget"]["est_total_tokens"])
+            pk_t = u.get("peak_call_tokens", cum_t)
+            live_tok_str = (
+                f"`{cum_t}` (`LIVE`, {att} calls · peak `{pk_t}`/call)"
+                if att > 1
+                else f"`{cum_t}` (`LIVE`)"
+            )
             tok_meta = (
                 "**Skeptic Source:** `CACHED (AST-verified, 0 LLM tok)`"
                 if is_e_cached
-                else f"**Skeptic Tokens:** `{u.get('total_tokens', item['budget']['est_total_tokens'])}` (`LIVE`)"
+                else f"**Skeptic Tokens:** {live_tok_str}"
             )
             lines.append(
                 f"  - **Candidate ID:** `{c.get('candidate_id')}` | **Skeptic Confidence:** `{s.get('confidence')}` | {tok_meta}"
@@ -758,10 +820,13 @@ def write_adversarial_markdown(report_path: str, meta: dict, hunter_chunks, eval
                 f"{item['budget']['est_prompt_tokens']} | **{tt} (est)** | {'YES' if int(tt) <= SAFE_TOTAL_TOKEN_CAP else 'WARN'} |"
             )
         else:
-            tt = u.get("total_tokens", item["budget"]["est_total_tokens"])
+            cum_tt = int(u.get("total_tokens", item["budget"]["est_total_tokens"]))
+            peak_tt = int(u.get("peak_call_tokens", cum_tt))
+            att = int(u.get("attempts") or 1)
+            tt_disp = f"**{peak_tt}** (`{cum_tt}` cum, {att}x)" if att > 1 else f"**{cum_tt}**"
             lines.append(
                 f"| `Skeptic:{c['candidate_id']}` | `LIVE` | `{c.get('file')}:L{c.get('line_start')}` (+{item.get('xref_count', 0)} xref) | "
-                f"{item['budget']['est_prompt_tokens']} | **{tt}** | {'YES' if int(tt) <= SAFE_TOTAL_TOKEN_CAP else 'WARN'} |"
+                f"{item['budget']['est_prompt_tokens']} | {tt_disp} | {'YES' if peak_tt <= SAFE_TOTAL_TOKEN_CAP else 'WARN'} |"
             )
 
     os.makedirs(os.path.dirname(os.path.abspath(report_path)), exist_ok=True)
@@ -1037,10 +1102,16 @@ def main():
                             )
                             raw_resp = raw_resp2
                             elapsed_ms += ms2
+                            t1 = int(usage.get("total_tokens") or ((usage.get("prompt_tokens") or 0) + (usage.get("completion_tokens") or 0)))
+                            t2 = int(usage2.get("total_tokens") or ((usage2.get("prompt_tokens") or 0) + (usage2.get("completion_tokens") or 0)))
+                            p_sum = int(usage.get("prompt_tokens") or 0) + int(usage2.get("prompt_tokens") or 0)
+                            c_sum = int(usage.get("completion_tokens") or 0) + int(usage2.get("completion_tokens") or 0)
                             usage = {
-                                "prompt_tokens": (usage.get("prompt_tokens") or 0) + (usage2.get("prompt_tokens") or 0),
-                                "completion_tokens": (usage.get("completion_tokens") or 0) + (usage2.get("completion_tokens") or 0),
-                                "total_tokens": max(usage.get("total_tokens") or 0, usage2.get("total_tokens") or 0),
+                                "prompt_tokens": p_sum,
+                                "completion_tokens": c_sum,
+                                "total_tokens": (t1 + t2) if (t1 and t2) else (p_sum + c_sum),
+                                "peak_call_tokens": max(t1, t2),
+                                "attempts": 2,
                             }
                             s_verdict = extract_json_payload(raw_resp2)
                             calls_since_reload += 1
@@ -1081,7 +1152,7 @@ def main():
                 "cache_hit": _is_cached_sk,
                 "budget": bgt,
                 "xref_count": xref_cnt,
-                "usage": usage,
+                "usage": normalize_skeptic_usage(usage, bgt["est_total_tokens"]),
                 "duration_ms": elapsed_ms,
                 "skeptic": s_verdict,
             }

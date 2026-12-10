@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Zero-VRAM Cloud AI Verification Packager (v17)
+# Zero-VRAM Cloud AI Verification Packager (v18)
 # Bundles latest Mode A / Mode B / Web-Verified reports, JSONs, telemetry logs,
 # canonical AUDIT_RULES.md + HARDWARE_REF.md + platformio.ini, and all flagged
 # C++ source files into a single Desktop zip for Gemini or Claude Web verification.

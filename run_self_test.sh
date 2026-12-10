@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Unified Zero-VRAM Offline Self-Test Runner (v17)
+# Unified Zero-VRAM Offline Self-Test Runner (v18)
 # Verifies:
 #   1. SUITE_VERSION.txt, Log_dir_structure.txt, and CHANGELOG.md version & file-map sync
 #   2. Python bytecode compilation (py_compile) & Bash syntax validation (bash -n)
@@ -112,8 +112,36 @@ adv_md = open(os.path.join(os.environ["SBX"], "logs_adversarial", "adversarial_r
 items = vf.extract_findings(adv_md)
 assert len(items) == 2, f"Expected 2 surviving fixture findings, got {len(items)}"
 assert all("|  |" not in it["body"] for it in items), "C++ || operator corrupted by Markdown pipe splitter"
+
+import audit_common as ac
+import adversarial_verify as av
+
+hw_items = [it for it in items if vf.is_board_hardware_finding(it)]
+assert len(hw_items) == 1, f"Expected 1 board-hardware finding, got {len(hw_items)}"
+hw_q = vf.build_web_query(hw_items[0])
+assert "LilyGO T-Display-S3" in hw_q and "FP-01" not in hw_q, f"Unexpected hardware query: {hw_q}"
+alloc_items = [it for it in items if not vf.is_board_hardware_finding(it)]
+alloc_q = vf.build_web_query(alloc_items[0])
+assert "hannLUT" not in alloc_q and "ESP32-S3 ESP-IDF" in alloc_q, f"Leaked private symbol in query: {alloc_q}"
+ranked = vf._filter_and_rank_web_results([
+    {"title": "ESP32-S3-Touch-LCD-1.69", "url": "https://docs.waveshare.com/ESP32-S3-Touch-LCD-1.69", "content": "GPIO15 LCD_BL"},
+    {"title": "GPIO zh_CN", "url": "https://docs.espressif.com/projects/esp-idf/zh_CN/stable/esp32s3/gpio.html", "content": "引脚定义 GPIO"},
+    {"title": "LILYGO T-Display-S3 Pinout", "url": "https://github.com/Xinyuan-LilyGO/T-Display-S3", "content": "GPIO15 PWR_EN GPIO38 LCD_BL"},
+], max_results=2, board_hw=True)
+assert len(ranked) >= 1 and "waveshare" not in ranked[0]["url"].lower() and "Xinyuan-LilyGO" in ranked[0]["url"]
+
+u_norm = av.normalize_skeptic_usage({"prompt_tokens": 21740, "completion_tokens": 305, "total_tokens": 11043})
+assert u_norm["total_tokens"] == 22045 and u_norm["peak_call_tokens"] == 11043 and u_norm["attempts"] == 2
+
+attr_lines = [
+    '__attribute__((optimize("O3"))) void AudioDSPTask(void* pvParameters) {',
+    '  i2s_channel_read(rx_chan, buf, 64, &bytes_read, portMAX_DELAY);',
+    '}',
+]
+_, _, fn_sym = ac.extract_enclosing_cpp_slice(attr_lines, 2)
+assert fn_sym == "AudioDSPTask", f"Expected AudioDSPTask, got {fn_sym}"
 PY
-  echo "  [PASS] Isolated Mode A + Mode B --fixture & verify_findings.py parser checks passed"
+  echo "  [PASS] Isolated Mode A + Mode B --fixture & all v18 quality gates (LilyGO query, retry tokens, __attribute__ slicer) passed"
 
   # 5. Read-only offline replay check if recorded batches exist
   if [[ -d "$AUDIT_ROOT/logs_static_triage/latest_batches" ]] && ls "$AUDIT_ROOT/logs_static_triage/latest_batches"/batch_*.json >/dev/null 2>&1; then

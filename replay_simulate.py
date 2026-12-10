@@ -146,12 +146,14 @@ def main():
             s_verdict = extract_json_payload(sdoc["raw_response"])
             cand, s_verdict = adversarial_verify.verify_and_finalize_skeptic_verdict(cand, s_verdict, repo_idx)
             is_s_cached = bool(sdoc.get("cache_hit") or (sdoc.get("usage") or {}).get("cached"))
+            bgt_s = sdoc.get("budget", {"est_prompt_tokens": 0, "est_total_tokens": 0})
+            norm_u = adversarial_verify.normalize_skeptic_usage(sdoc.get("usage", {}), int(bgt_s.get("est_total_tokens") or 0))
             evaluated_recs.append({
                 "candidate": cand,
                 "cache_hit": is_s_cached,
-                "budget": sdoc.get("budget", {"est_prompt_tokens": 0, "est_total_tokens": 0}),
+                "budget": bgt_s,
                 "xref_count": sdoc.get("xref_count", 0),
-                "usage": sdoc.get("usage", {}),
+                "usage": norm_u,
                 "duration_ms": sdoc.get("duration_ms", 0),
                 "skeptic": s_verdict,
             })

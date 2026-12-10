@@ -315,7 +315,7 @@ start_auto_preflight
 
 WIRED_MB="$(sysctl -n iogpu.wired_limit_mb 2>/dev/null || echo 0)"
 echo "------------------------------------------------------------"
-SUITE_VER="$(cat "$SCRIPT_DIR/SUITE_VERSION.txt" 2>/dev/null || echo v17)"
+SUITE_VER="$(cat "$SCRIPT_DIR/SUITE_VERSION.txt" 2>/dev/null || echo v18)"
 echo "[Mode A: Static-Seeded Triage (${SUITE_VER})] Wired VRAM limit: ${WIRED_MB} MB"
 echo "------------------------------------------------------------"
 
@@ -466,7 +466,7 @@ else
   sleep 1
 fi
 
-log_mem_marker "START Mode A static_triage.py [${SUITE_VER:-v17}]"
+log_mem_marker "START Mode A static_triage.py [${SUITE_VER:-v18}]"
 python3 "$ENGINE" \
   --repo-root "$REPO_ROOT" \
   --rules "$RULES_FILE" \
