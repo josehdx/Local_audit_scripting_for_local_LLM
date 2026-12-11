@@ -56,6 +56,15 @@ if [[ -f "$AUDIT_ROOT/bump_version.py" && -x "$AUDIT_ROOT/.githooks/pre-commit" 
 else
   warn_msg "Missing bump_version.py or executable .githooks/pre-commit in $AUDIT_ROOT"
 fi
+if [[ -x "$AUDIT_ROOT/ensure_deps.sh" ]]; then
+  if bash "$AUDIT_ROOT/ensure_deps.sh" --check >/dev/null 2>&1; then
+    pass_msg "Required runtime & CLI dependencies verified (ensure_deps.sh)"
+  else
+    fail_msg "Missing required dependencies (run: $AUDIT_ROOT/ensure_deps.sh)"
+  fi
+else
+  warn_msg "Missing executable ensure_deps.sh in $AUDIT_ROOT"
+fi
 
 # 2. Python 3.10+
 if command -v python3 >/dev/null 2>&1; then

@@ -1,4 +1,4 @@
-# AGENTS.md — MultiFX Unified Local LLM Audit Suite (`v20`)
+# AGENTS.md — MultiFX Unified Local LLM Audit Suite (`v21`)
 
 ## Incremental Edit & Minimal-Context Contract
 - **Incremental Edits Only**: Apply surgical edits to existing Python, Bash, JSON, and Markdown files. Never output or rewrite full files, and never repeat untouched functions or imports.

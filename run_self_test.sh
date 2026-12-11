@@ -71,6 +71,7 @@ required_entries = [
     "check_prereqs.sh",
     "package_cloud_verify.sh",
     "run_self_test.sh",
+    "ensure_deps.sh",
     "bump_version.py",
     "pre-commit",
 ]
@@ -89,8 +90,9 @@ for sh_f in "$AUDIT_ROOT"/*.sh "$AUDIT_ROOT"/aider_stages/*.sh "$AUDIT_ROOT"/.gi
 done
 [[ -f "$PREFLIGHT_SH" ]] && bash -n "$PREFLIGHT_SH"
 [[ -f "$SET_VRAM_SH" ]] && bash -n "$SET_VRAM_SH"
+bash "$AUDIT_ROOT/ensure_deps.sh" --check >/dev/null
 python3 "$AUDIT_ROOT/bump_version.py" --self-test >/dev/null
-echo "  [PASS] Python bytecode (py_compile), Bash syntax (bash -n), & bump_version.py self-test clean"
+echo "  [PASS] Dependencies (ensure_deps.sh), py_compile, bash -n, & bump_version.py self-test clean"
 
 # 3. Deterministic Canary Regression Oracle
 python3 "$AUDIT_ROOT/oracle_engine.py" gate-rules   --audit-root "$AUDIT_ROOT"   --repo-root "$REPO_ROOT"   --candidate "$AUDIT_ROOT/static_audit_rules.json" >/dev/null
