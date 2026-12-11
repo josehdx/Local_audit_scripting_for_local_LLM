@@ -582,9 +582,9 @@ def main():
     context_rules = "\n\n".join(x for x in (rules_txt, hw_txt) if x)
 
     suite_ver_p = (
-        os.path.join(args.audit_root, "SUITE_VERSION.txt")
-        if os.path.isfile(os.path.join(args.audit_root, "SUITE_VERSION.txt"))
-        else os.path.join(SCRIPT_DIR, "SUITE_VERSION.txt")
+        os.path.join(args.audit_root, "VERSION.txt")
+        if os.path.isfile(os.path.join(args.audit_root, "VERSION.txt"))
+        else os.path.join(SCRIPT_DIR, "VERSION.txt")
     )
     suite_ver = open(suite_ver_p, "r", encoding="utf-8").read().strip() if os.path.isfile(suite_ver_p) else "v18"
     lines = [

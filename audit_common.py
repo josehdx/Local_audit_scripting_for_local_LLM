@@ -53,7 +53,7 @@ def _load_dotenv_if_present(dotenv_path: str) -> None:
 
 _load_dotenv_if_present(os.path.join(SCRIPT_DIR, ".env.local"))
 
-_SUITE_VER_FILE = os.path.join(SCRIPT_DIR, "SUITE_VERSION.txt")
+_SUITE_VER_FILE = os.path.join(SCRIPT_DIR, "VERSION.txt")
 AUDIT_SUITE_VERSION = (
     open(_SUITE_VER_FILE, "r", encoding="utf-8").read().strip()
     if os.path.isfile(_SUITE_VER_FILE)

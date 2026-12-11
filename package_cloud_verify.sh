@@ -46,7 +46,7 @@ repo_root = os.environ["REPO_ROOT_ENV"]
 out_zip = os.environ["OUT_ZIP_ENV"]
 
 candidates = [
-    ("audit_logs/SUITE_VERSION.txt", os.path.join(audit_root, "SUITE_VERSION.txt")),
+    ("audit_logs/VERSION.txt", os.path.join(audit_root, "VERSION.txt")),
     ("audit_logs/Log_dir_structure.txt", os.path.join(audit_root, "Log_dir_structure.txt")),
     ("audit_logs/ORACLE_AUDIT_DASHBOARD.md", os.path.join(audit_root, "ORACLE_AUDIT_DASHBOARD.md")),
     ("audit_logs/logs_static_triage/triage_report_latest.md", os.path.join(audit_root, "logs_static_triage", "triage_report_latest.md")),

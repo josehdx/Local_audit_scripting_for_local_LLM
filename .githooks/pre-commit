@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Tracked Git pre-commit hook for Local_audit_scripting_for_local_LLM
+# 1. Automatically bumps VERSION.txt (unless already manually bumped) and syncs
+#    Log_dir_structure.txt, CHANGELOG.md, CLAUDE.md, AGENTS.md, and .cursorrules.
+# 2. Verifies metadata sync, Python bytecode syntax (py_compile), and Bash syntax (bash -n).
+# Bypass once if needed with: SKIP_VERSION_BUMP=1 git commit ... (or git commit --no-verify)
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+
+python3 "$REPO_ROOT/bump_version.py" --pre-commit
+python3 "$REPO_ROOT/bump_version.py" --verify-sync >/dev/null
+
+for py_f in "$REPO_ROOT"/*.py; do
+  [ -f "$py_f" ] && python3 -m py_compile "$py_f"
+done
+for sh_f in "$REPO_ROOT"/*.sh "$REPO_ROOT"/aider_stages/*.sh "$REPO_ROOT"/.githooks/pre-commit; do
+  [ -f "$sh_f" ] && bash -n "$sh_f"
+done

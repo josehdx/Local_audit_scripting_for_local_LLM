@@ -23,7 +23,7 @@ if [[ -f "$AUDIT_ROOT/.env.local" ]]; then
   source "$AUDIT_ROOT/.env.local" 2>/dev/null || true
 fi
 
-SUITE_VER="$(cat "$AUDIT_ROOT/SUITE_VERSION.txt" 2>/dev/null || echo unknown)"
+SUITE_VER="$(cat "$AUDIT_ROOT/VERSION.txt" 2>/dev/null || echo unknown)"
 FAIL_COUNT=0
 WARN_COUNT=0
 
@@ -36,11 +36,25 @@ echo "============================================================"
 echo "[MultiFX Audit Suite Doctor — ${SUITE_VER}] (0 VRAM, Read-Only)"
 echo "============================================================"
 
-# 1. Suite files & root directory map
+# 1. Suite files, root directory map, & Git auto-version hook
 if [[ "$SUITE_VER" != "unknown" && -f "$AUDIT_ROOT/Log_dir_structure.txt" && -f "$AUDIT_ROOT/CHANGELOG.md" ]]; then
-  pass_msg "Audit root metadata present (SUITE_VERSION=${SUITE_VER}, Log_dir_structure.txt, CHANGELOG.md)"
+  pass_msg "Audit root metadata present (VERSION=${SUITE_VER}, Log_dir_structure.txt, CHANGELOG.md)"
 else
-  fail_msg "Missing SUITE_VERSION.txt, Log_dir_structure.txt, or CHANGELOG.md in $AUDIT_ROOT"
+  fail_msg "Missing VERSION.txt, Log_dir_structure.txt, or CHANGELOG.md in $AUDIT_ROOT"
+fi
+if [[ -f "$AUDIT_ROOT/bump_version.py" && -x "$AUDIT_ROOT/.githooks/pre-commit" ]]; then
+  if [[ -d "$AUDIT_ROOT/.git" ]] && command -v git >/dev/null 2>&1; then
+    HOOKS_PATH="$(git -C "$AUDIT_ROOT" config --get core.hooksPath 2>/dev/null || echo unset)"
+    if [[ "$HOOKS_PATH" == ".githooks" ]]; then
+      pass_msg "Auto-version pre-commit hook active (core.hooksPath=.githooks)"
+    else
+      warn_msg "Git pre-commit hook not active yet (run: python3 \"$AUDIT_ROOT/bump_version.py\" --install-hook)"
+    fi
+  else
+    pass_msg "Auto-version scripts present (bump_version.py, .githooks/pre-commit)"
+  fi
+else
+  warn_msg "Missing bump_version.py or executable .githooks/pre-commit in $AUDIT_ROOT"
 fi
 
 # 2. Python 3.10+

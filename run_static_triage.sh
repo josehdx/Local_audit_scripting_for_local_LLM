@@ -315,7 +315,7 @@ start_auto_preflight
 
 WIRED_MB="$(sysctl -n iogpu.wired_limit_mb 2>/dev/null || echo 0)"
 echo "------------------------------------------------------------"
-SUITE_VER="$(cat "$SCRIPT_DIR/SUITE_VERSION.txt" 2>/dev/null || echo v18)"
+SUITE_VER="$(cat "$SCRIPT_DIR/VERSION.txt" 2>/dev/null || echo v18)"
 echo "[Mode A: Static-Seeded Triage (${SUITE_VER})] Wired VRAM limit: ${WIRED_MB} MB"
 echo "------------------------------------------------------------"
 

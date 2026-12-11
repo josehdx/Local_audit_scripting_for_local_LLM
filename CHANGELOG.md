@@ -1,5 +1,9 @@
 # MultiFX Unified Audit Suite — Changelog
 
+## [v19] — 2026-12-11
+### Changed
+- Automated pre-commit version bump covering `.cursorrules`, `.githooks/pre-commit`, `AGENTS.md`, `CLAUDE.md`, `aider_stages/run_aider_stage.sh`, `audit_common.py` (+8 more).
+
 ## [v18] — 2026-12-10
 ### Fixed
 - **Contradiction-Free Deterministic `CAND-003` (`turnScreenOff` / `GPIO 15 LOW`) Proof (`adversarial_verify.py`):** `verify_and_finalize_skeptic_verdict()` now replaces Qwen 14B's self-contradictory `FP-01` battery commentary on `SystemActions.h:turnScreenOff()` with an exact source-verified proof citing USB VBUS diode `D1` / PMOS `Q1` backlight latch-on and battery `3.3V` ST7789/`BAT_ADC` rail cutoff.

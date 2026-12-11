@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Unified Zero-VRAM Offline Self-Test Runner (v18)
 # Verifies:
-#   1. SUITE_VERSION.txt, Log_dir_structure.txt, and CHANGELOG.md version & file-map sync
+#   1. VERSION.txt, Log_dir_structure.txt, and CHANGELOG.md version & file-map sync
 #   2. Python bytecode compilation (py_compile) & Bash syntax validation (bash -n)
 #   3. Deterministic Canary Regression Oracle (100% recall on 2 real bugs, 0 FP, rule-explosion cap)
 #   4. Isolated sandbox Mode A (--fixture) + Mode B (--fixture) + verify_findings.py C++ `||` extraction
@@ -24,9 +24,9 @@ if [[ "${1:-}" == "--quick" ]]; then
   QUICK_MODE=1
 fi
 
-SUITE_VER="$(cat "$AUDIT_ROOT/SUITE_VERSION.txt" 2>/dev/null | tr -d '[:space:]')"
+SUITE_VER="$(cat "$AUDIT_ROOT/VERSION.txt" 2>/dev/null | tr -d '[:space:]')"
 if [[ -z "$SUITE_VER" ]]; then
-  echo "[FAIL] Missing or empty $AUDIT_ROOT/SUITE_VERSION.txt" >&2
+  echo "[FAIL] Missing or empty $AUDIT_ROOT/VERSION.txt" >&2
   exit 1
 fi
 
@@ -53,7 +53,7 @@ assert f"({s_ver})" in struct_txt or s_ver in struct_txt, f"Log_dir_structure.tx
 assert f"## [{s_ver}]" in chg_txt or f"## {s_ver}" in chg_txt, f"CHANGELOG.md missing section for {s_ver}"
 
 required_entries = [
-    "SUITE_VERSION.txt",
+    "VERSION.txt",
     "Log_dir_structure.txt",
     "CHANGELOG.md",
     ".env.example",
@@ -71,6 +71,8 @@ required_entries = [
     "check_prereqs.sh",
     "package_cloud_verify.sh",
     "run_self_test.sh",
+    "bump_version.py",
+    "pre-commit",
 ]
 for req in required_entries:
     assert req in struct_txt, f"Required entry '{req}' missing from Log_dir_structure.txt"
@@ -82,12 +84,13 @@ PY
 for py_f in "$AUDIT_ROOT"/*.py; do
   python3 -m py_compile "$py_f"
 done
-for sh_f in "$AUDIT_ROOT"/*.sh "$AUDIT_ROOT"/aider_stages/*.sh; do
+for sh_f in "$AUDIT_ROOT"/*.sh "$AUDIT_ROOT"/aider_stages/*.sh "$AUDIT_ROOT"/.githooks/pre-commit; do
   [[ -f "$sh_f" ]] && bash -n "$sh_f"
 done
 [[ -f "$PREFLIGHT_SH" ]] && bash -n "$PREFLIGHT_SH"
 [[ -f "$SET_VRAM_SH" ]] && bash -n "$SET_VRAM_SH"
-echo "  [PASS] Python bytecode (py_compile) & Bash syntax (bash -n) clean"
+python3 "$AUDIT_ROOT/bump_version.py" --self-test >/dev/null
+echo "  [PASS] Python bytecode (py_compile), Bash syntax (bash -n), & bump_version.py self-test clean"
 
 # 3. Deterministic Canary Regression Oracle
 python3 "$AUDIT_ROOT/oracle_engine.py" gate-rules   --audit-root "$AUDIT_ROOT"   --repo-root "$REPO_ROOT"   --candidate "$AUDIT_ROOT/static_audit_rules.json" >/dev/null
