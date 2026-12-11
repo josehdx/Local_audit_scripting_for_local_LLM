@@ -1,5 +1,9 @@
 # MultiFX Unified Audit Suite — Changelog
 
+## [v20] — 2026-12-11
+### Changed
+- Automated pre-commit version bump covering `aider_stages/run_aider_stage.sh`, `audit_common.py`, `audit_source_verifier.py`, `check_prereqs.sh`, `package_cloud_verify.sh`, `run_adversarial_audit.sh` (+6 more).
+
 ## [v19] — 2026-12-11
 ### Changed
 - Automated pre-commit version bump covering `.cursorrules`, `.githooks/pre-commit`, `AGENTS.md`, `CLAUDE.md`, `aider_stages/run_aider_stage.sh`, `audit_common.py` (+8 more).

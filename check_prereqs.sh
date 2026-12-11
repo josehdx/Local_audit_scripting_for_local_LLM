@@ -12,7 +12,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 AUDIT_ROOT="${MULTIFX_AUDIT_ROOT:-$SCRIPT_DIR}"
-REPO_ROOT="${MULTIFX_REPO_ROOT:-/Users/jose/Documents/Git/MultiFX}"
+REPO_ROOT="${MULTIFX_REPO_ROOT:-$HOME/Documents/Git/MultiFX}"
 PREFLIGHT_SH="${MULTIFX_PREFLIGHT_SCRIPT:-$HOME/Documents/audit_preflight.sh}"
 SET_VRAM_SH="${SET_VRAM_SH:-$HOME/Documents/set_vram.sh}"
 LMS_BIN="${LMS_CLI:-$HOME/.lmstudio/bin/lms}"

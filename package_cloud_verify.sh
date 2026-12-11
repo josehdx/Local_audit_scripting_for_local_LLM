@@ -12,7 +12,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 AUDIT_ROOT="${MULTIFX_AUDIT_ROOT:-$SCRIPT_DIR}"
-REPO_ROOT="${MULTIFX_REPO_ROOT:-/Users/jose/Documents/Git/MultiFX}"
+REPO_ROOT="${MULTIFX_REPO_ROOT:-$HOME/Documents/Git/MultiFX}"
 TS="$(date '+%Y%m%d_%H%M%S')"
 OUT_ZIP="${HOME}/Desktop/MultiFX_cloud_verify_${TS}.zip"
 

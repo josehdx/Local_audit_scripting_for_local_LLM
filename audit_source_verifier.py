@@ -747,7 +747,7 @@ def create_masked_repo_mirror(repo_root: str, mirror_dir: str) -> None:
 
 def main():
     ap = argparse.ArgumentParser(description="Deterministic C++ Source-Truth Verifier for MultiFX audits.")
-    ap.add_argument("--repo-root", default="/Users/jose/Documents/Git/MultiFX")
+    ap.add_argument("--repo-root", default=os.path.expanduser("~/Documents/Git/MultiFX"))
     ap.add_argument("--filter-markdown", default="", help="In-place filter a Stage / Aider Markdown report file")
     ap.add_argument("--create-masked-mirror", default="", help="Create a pre-masked TARGET_LILYGO mirror directory")
     args = ap.parse_args()

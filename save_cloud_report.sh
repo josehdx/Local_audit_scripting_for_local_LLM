@@ -13,7 +13,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 AUDIT_ROOT="${MULTIFX_AUDIT_ROOT:-$SCRIPT_DIR}"
 CLOUD_LOGS_DIR="$AUDIT_ROOT/logs_cloud"
-REPO_ROOT="${MULTIFX_REPO_ROOT:-/Users/jose/Documents/Git/MultiFX}"
+REPO_ROOT="${MULTIFX_REPO_ROOT:-$HOME/Documents/Git/MultiFX}"
 PROMPT_FILE="$SCRIPT_DIR/AI_cloud_prompt.md"
 
 mkdir -p "$CLOUD_LOGS_DIR"

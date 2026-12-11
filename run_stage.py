@@ -18,7 +18,7 @@ DEFAULT_AUDIT_ROOT = os.environ.get(
     SCRIPT_DIR,
 )
 DEFAULT_OUT_DIR = os.path.join(DEFAULT_AUDIT_ROOT, "logs_pipeline", "latest_stages")
-DEFAULT_REPO_ROOT = os.environ.get("MULTIFX_REPO_ROOT", "/Users/jose/Documents/Git/MultiFX")
+DEFAULT_REPO_ROOT = os.environ.get("MULTIFX_REPO_ROOT", os.path.expanduser("~/Documents/Git/MultiFX"))
 DEFAULT_API_BASE = os.environ.get("LMS_API_BASE", "http://127.0.0.1:1235")
 DEFAULT_MODEL_ID = os.environ.get("LMS_MODEL_ID", "")
 DEFAULT_CONTEXT_LENGTH = 24576

@@ -23,7 +23,7 @@ import urllib.request
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_AUDIT_ROOT = os.environ.get("MULTIFX_AUDIT_ROOT", SCRIPT_DIR)
-DEFAULT_REPO_ROOT = os.environ.get("MULTIFX_REPO_ROOT", "/Users/jose/Documents/Git/MultiFX")
+DEFAULT_REPO_ROOT = os.environ.get("MULTIFX_REPO_ROOT", os.path.expanduser("~/Documents/Git/MultiFX"))
 DEFAULT_API_BASE = os.environ.get("LMS_API_BASE", "http://127.0.0.1:1235")
 DEFAULT_SEARXNG_URL = os.environ.get("SEARXNG_URL", "http://127.0.0.1:8080")
 DEFAULT_HX_ENV = os.path.expanduser("~/Documents/Git/HX_patch_gen/.env.local")
