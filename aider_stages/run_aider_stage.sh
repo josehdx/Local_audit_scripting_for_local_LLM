@@ -20,7 +20,7 @@ set -euo pipefail
 #   ./run_aider_stage.sh 2b --reuse-loaded            # Attach to an already-running LM Studio server on port 1235
 #   ./run_aider_stage.sh list
 
-USER_HOME="${HOME:-/Users/jose}"
+USER_HOME="${HOME:-$(eval echo ~)}"
 AIDER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 AUDIT_ROOT="${MULTIFX_AUDIT_ROOT:-$(cd "$AIDER_DIR/.." && pwd)}"
 AIDER_LOGS_DIR="$AUDIT_ROOT/logs_aider"

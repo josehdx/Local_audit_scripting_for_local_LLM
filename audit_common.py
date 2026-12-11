@@ -64,8 +64,8 @@ DEFAULT_REPO_ROOT = os.environ.get("MULTIFX_REPO_ROOT", os.path.expanduser("~/Do
 DEFAULT_API_BASE = os.environ.get("LMS_API_BASE", "http://127.0.0.1:1235")
 DEFAULT_MODEL_ID = os.environ.get("LMS_MODEL_ID", "qwen2.5-coder-14b-instruct-mlx")
 DEFAULT_LMS_CLI = os.environ.get("LMS_CLI", os.path.expanduser("~/.lmstudio/bin/lms"))
-MCP_BIN = os.environ.get("CODEBASE_MEMORY_MCP", "/Users/jose/.local/bin/codebase-memory-mcp")
-MCP_PROJECT = os.environ.get("CODEBASE_MEMORY_PROJECT", "Users-jose-Documents-Git-MultiFX")
+MCP_BIN = os.environ.get("CODEBASE_MEMORY_MCP", os.path.expanduser("~/.local/bin/codebase-memory-mcp"))
+MCP_PROJECT = os.environ.get("CODEBASE_MEMORY_PROJECT", re.sub(r"[^A-Za-z0-9]+", "-", DEFAULT_REPO_ROOT.strip("/")))
 
 HARD_CONTEXT_CEILING = 24576      # LM Studio configured context cap for 14B 4-bit MLX on 18 GB RAM
 SAFE_TOTAL_TOKEN_CAP = 14000      # Target upper bound (~8k-14k total tokens per stateless call)

@@ -1,4 +1,4 @@
-# CLAUDE.md — MultiFX Unified Local LLM Audit Suite (`v21`)
+# CLAUDE.md — MultiFX Unified Local LLM Audit Suite (`v22`)
 
 Technical reference and editing contract for `Local_audit_scripting_for_local_LLM` (`MultiFX_audit_logs`).
 

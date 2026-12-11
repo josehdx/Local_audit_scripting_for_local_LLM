@@ -12,7 +12,7 @@ set -euo pipefail
 #   ./run_adversarial_audit.sh --dry-run --seed-from static_triage
 #   ./run_adversarial_audit.sh --fixture
 
-USER_HOME="${HOME:-/Users/jose}"
+USER_HOME="${HOME:-$(eval echo ~)}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 AUDIT_ROOT="${MULTIFX_AUDIT_ROOT:-$SCRIPT_DIR}"
 MODE_LOGS_DIR="$AUDIT_ROOT/logs_adversarial"

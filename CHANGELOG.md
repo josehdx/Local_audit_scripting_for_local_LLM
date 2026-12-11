@@ -1,5 +1,9 @@
 # MultiFX Unified Audit Suite — Changelog
 
+## [v22] — 2026-12-11
+### Changed
+- Automated pre-commit version bump covering `.DS_Store`, `.aider.tags.cache.v4/cache.db`, `.gitignore`, `.oracle_state/ast_slice_cache.json`, `.oracle_state/autotune_profile.env`, `.oracle_state/autotune_profile.json` (+14 more).
+
 ## [v21] — 2026-12-11
 ### Changed
 - Automated pre-commit version bump covering `check_prereqs.sh`, `ensure_deps.sh`, `run_self_test.sh`.

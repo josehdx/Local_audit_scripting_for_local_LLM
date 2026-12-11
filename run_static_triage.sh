@@ -13,7 +13,7 @@ set -euo pipefail
 #   ./run_static_triage.sh --fixture                        # Offline self-test on built-in synthetic fixture
 #   ./run_static_triage.sh --rule-ids MFX-PWR-001,MFX-ALLOC-001 --model qwen2.5-coder-14b-instruct-mlx
 
-USER_HOME="${HOME:-/Users/jose}"
+USER_HOME="${HOME:-$(eval echo ~)}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 AUDIT_ROOT="${MULTIFX_AUDIT_ROOT:-$SCRIPT_DIR}"
 MODE_LOGS_DIR="$AUDIT_ROOT/logs_static_triage"

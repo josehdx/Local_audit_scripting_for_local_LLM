@@ -16,7 +16,7 @@ set -euo pipefail
 #   ./run_full_audit.sh --reload-every 3        # Flush MLX Metal pool every 3 stages (0 = disable)
 #   ./run_full_audit.sh --mem-interval 5        # Memory telemetry sample interval in seconds
 
-USER_HOME="${HOME:-/Users/jose}"
+USER_HOME="${HOME:-$(eval echo ~)}"
 FROM_STAGE="1"
 ONLY_STAGES_RAW=""
 FREQ_PENALTY="${LMS_FREQ_PENALTY:-0.15}"

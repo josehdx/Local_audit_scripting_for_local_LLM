@@ -47,6 +47,9 @@ logs_aider/memory/*
 logs_cloud/*
 !logs_cloud/.gitkeep
 
+# Aider tag cache
+.aider.tags.cache.v4/
+
 # Python & macOS metadata
 __pycache__/
 *.py[cod]

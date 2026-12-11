@@ -48,6 +48,7 @@ from audit_common import (
     DEFAULT_MODEL_ID,
     DEFAULT_REPO_ROOT,
     HARD_CONTEXT_CEILING,
+    MCP_BIN,
     SAFE_TOTAL_TOKEN_CAP,
     SCRIPT_DIR,
     create_builtin_fixture_repo,
@@ -366,7 +367,7 @@ def scan_and_slice_repository(
         "scanner_tools": {
             "semgrep_available": bool(shutil.which("semgrep")),
             "ripgrep_available": bool(shutil.which("rg")),
-            "mcp_available": os.path.isfile("/Users/jose/.local/bin/codebase-memory-mcp"),
+            "mcp_available": os.path.isfile(MCP_BIN),
         },
         "total_seeds": len(seeds),
         "total_slices": len(slices),

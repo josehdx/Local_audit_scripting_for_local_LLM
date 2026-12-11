@@ -10,8 +10,6 @@ import sys
 import time
 import urllib.request
 
-MCP_BIN = "/Users/jose/.local/bin/codebase-memory-mcp"
-PROJECT = "Users-jose-Documents-Git-MultiFX"
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_AUDIT_ROOT = os.environ.get(
     "MULTIFX_AUDIT_ROOT",
@@ -19,6 +17,8 @@ DEFAULT_AUDIT_ROOT = os.environ.get(
 )
 DEFAULT_OUT_DIR = os.path.join(DEFAULT_AUDIT_ROOT, "logs_pipeline", "latest_stages")
 DEFAULT_REPO_ROOT = os.environ.get("MULTIFX_REPO_ROOT", os.path.expanduser("~/Documents/Git/MultiFX"))
+MCP_BIN = os.environ.get("CODEBASE_MEMORY_MCP", os.path.expanduser("~/.local/bin/codebase-memory-mcp"))
+PROJECT = os.environ.get("CODEBASE_MEMORY_PROJECT", re.sub(r"[^A-Za-z0-9]+", "-", DEFAULT_REPO_ROOT.strip("/")))
 DEFAULT_API_BASE = os.environ.get("LMS_API_BASE", "http://127.0.0.1:1235")
 DEFAULT_MODEL_ID = os.environ.get("LMS_MODEL_ID", "")
 DEFAULT_CONTEXT_LENGTH = 24576
