@@ -4,8 +4,8 @@
   "mode_a_target_tokens": 13200,
   "mode_b_target_tokens": 9600,
   "mode_a_reload_every": 3,
-  "mode_b_reload_every": 2,
+  "mode_b_reload_every": 5,
   "frequency_penalty": 0.15,
-  "last_reason": "Mode B tight RAM (min=13%, lvl4=0) -> lowered token cap & reload=2",
-  "updated_at": "2026-12-10 17:00:27"
+  "last_reason": "Telemetry healthy \u2014 parameters within optimal window",
+  "updated_at": "2026-12-10 19:51:30"
 }

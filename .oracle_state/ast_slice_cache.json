@@ -1,21 +1,21 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-10 17:00:27",
+  "updated_at": "2026-12-10 19:51:30",
   "mode_a_seeds": {
     "245b82c93047268f50200c70": {
       "file": "src/control/InputManager.h",
       "symbol": "processInputs",
       "rule_id": "MFX-PARK-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
         "title": "MFX-PARK-001",
         "fp_exemption": "FP-03",
         "evidence_quote": "while(!dsp_ack_parked.load(std::memory_order_acquire) || !lut_ack_parked.load(std::memory_order_acquire))",
-        "trigger": "UNVERIFIED \u2014 NEEDS CROSS-FILE CHECK",
-        "mechanism": "Intentional DSP parking is safe (FP-03)",
+        "trigger": "NONE",
+        "mechanism": "Intentional DSP parking is safe (FP-03).",
         "fix": "NONE",
         "cross_file_targets": [],
         "seed_id": "SEED-001"
@@ -26,15 +26,15 @@
       "symbol": "processInputs",
       "rule_id": "MFX-SYNC-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
         "title": "MFX-SYNC-001",
         "fp_exemption": "FP-04",
         "evidence_quote": "CriticalSectionGuard lock(MidiRouter::paramMux);",
-        "trigger": "UNVERIFIED \u2014 NEEDS CROSS-FILE CHECK",
-        "mechanism": "No blocking API runs while a portMUX_TYPE spinlock is held (FP-04)",
+        "trigger": "NONE",
+        "mechanism": "No blocking API runs while a portMUX_TYPE spinlock is held (FP-04).",
         "fix": "NONE",
         "cross_file_targets": [],
         "seed_id": "SEED-002"
@@ -45,15 +45,15 @@
       "symbol": "channelMessageCallback",
       "rule_id": "MFX-SYNC-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
         "title": "MFX-SYNC-001",
         "fp_exemption": "FP-04",
-        "evidence_quote": "CriticalSectionGuard lock(MidiRouter::paramMux);",
+        "evidence_quote": "L0029: CriticalSectionGuard lock(MidiRouter::paramMux);",
         "trigger": "L0029",
-        "mechanism": "The spinlock is scoped to variable updates only, preventing USB/BLE deadlocks.",
+        "mechanism": "The spinlock is scoped strictly to variable updates, preventing USB/BLE deadlocks.",
         "fix": "NONE",
         "cross_file_targets": [],
         "seed_id": "SEED-003"
@@ -64,15 +64,15 @@
       "symbol": "channelMessageCallback",
       "rule_id": "MFX-SYNC-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
         "title": "MFX-SYNC-001",
         "fp_exemption": "FP-04",
-        "evidence_quote": "CriticalSectionGuard lock(MidiRouter::paramMux);",
+        "evidence_quote": "L0111: CriticalSectionGuard lock(MidiRouter::paramMux);",
         "trigger": "L0111",
-        "mechanism": "The spinlock is scoped to variable updates only, preventing USB/BLE deadlocks.",
+        "mechanism": "The spinlock is scoped strictly to variable updates, preventing USB/BLE deadlocks.",
         "fix": "NONE",
         "cross_file_targets": [],
         "seed_id": "SEED-004"
@@ -83,16 +83,16 @@
       "symbol": "channelMessageCallback",
       "rule_id": "MFX-SYNC-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "CONFIRMED",
         "severity": "P1-Freeze",
-        "title": "Blocking API Call Inside Spinlock",
+        "title": "FreeRTOS spinlock / CriticalSectionGuard / mutex scope & blocking call check",
         "fp_exemption": "NONE",
-        "evidence_quote": "L0126: CriticalSectionGuard lock(MidiRouter::paramMux); L0127: isVolumeMode = !isVolumeMode;",
-        "trigger": "setSampleRate(targetSr);",
-        "mechanism": "Calling setSampleRate() inside a spinlock can cause an Interrupt WDT panic due to blocking I2S DMA operations.",
-        "fix": "Move setSampleRate() outside the spinlock.",
+        "evidence_quote": "L0163: CriticalSectionGuard lock(MidiRouter::paramMux);",
+        "trigger": "L0164: if (action.targetEffect == 99) {",
+        "mechanism": "L0165: bool newState = !isMonoPolyActive.load(std::memory_order_acquire);",
+        "fix": "NONE",
         "cross_file_targets": [],
         "seed_id": "SEED-005"
       }
@@ -197,7 +197,7 @@
       "symbol": "global_or_block",
       "rule_id": "MFX-INDEX-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -216,15 +216,15 @@
       "symbol": "global_or_block",
       "rule_id": "MFX-SYNC-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
         "title": "MFX-SYNC-001",
         "fp_exemption": "FP-04",
-        "evidence_quote": "if (currentMode == 0 && paramIdx == 2) { effectMemory[0] = roundf((normalizedVal * 48.0f) - 24.0f); }",
+        "evidence_quote": "if (currentMode == 2 && paramIdx == 0) { int fbIdx = (int)(normalizedVal * 4.99f); feedbackIntervalIdx.store(fbIdx, std::memory_order_release); }",
         "trigger": "NONE",
-        "mechanism": "Blocking API calls are not made while holding the spinlock.",
+        "mechanism": "The critical section is only held for a short period and does not block any API calls.",
         "fix": "NONE",
         "cross_file_targets": [],
         "seed_id": "SEED-012"
@@ -235,7 +235,7 @@
       "symbol": "CriticalSectionGuard",
       "rule_id": "MFX-SYNC-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -243,7 +243,7 @@
         "fp_exemption": "FP-04",
         "evidence_quote": "portENTER_CRITICAL(mux);",
         "trigger": "NONE",
-        "mechanism": "portENTER_CRITICAL is safe for single-core operations.",
+        "mechanism": "portENTER_CRITICAL is safe for single-core use.",
         "fix": "NONE",
         "cross_file_targets": [],
         "seed_id": "SEED-013"
@@ -254,7 +254,7 @@
       "symbol": "global_or_block",
       "rule_id": "MFX-SYNC-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -262,7 +262,7 @@
         "fp_exemption": "FP-04",
         "evidence_quote": "portENTER_CRITICAL(mux);",
         "trigger": "NONE",
-        "mechanism": "portENTER_CRITICAL is safe for single-core operations.",
+        "mechanism": "portENTER_CRITICAL is safe for single-core use.",
         "fix": "NONE",
         "cross_file_targets": [],
         "seed_id": "SEED-014"
@@ -273,7 +273,7 @@
       "symbol": "commitDSPState",
       "rule_id": "MFX-INDEX-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -292,7 +292,7 @@
       "symbol": "commitDSPState",
       "rule_id": "MFX-SYNC-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -311,7 +311,7 @@
       "symbol": "executeLatencyCycle",
       "rule_id": "MFX-PARK-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -319,7 +319,7 @@
         "fp_exemption": "FP-03",
         "evidence_quote": "while(!dsp_ack_parked.load(std::memory_order_acquire) || !lut_ack_parked.load(std::memory_order_acquire)) { ... }",
         "trigger": "NONE",
-        "mechanism": "DSP parking is intentional and safe.",
+        "mechanism": "DSP parking is safe.",
         "fix": "NONE",
         "cross_file_targets": [],
         "seed_id": "SEED-017"
@@ -330,7 +330,7 @@
       "symbol": "executeSampleRateCycle",
       "rule_id": "MFX-PARK-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -338,7 +338,7 @@
         "fp_exemption": "FP-03",
         "evidence_quote": "L0191: while(!dsp_ack_parked.load(std::memory_order_acquire) || !lut_ack_parked.load(std::memory_order_acquire)) {",
         "trigger": "L0191",
-        "mechanism": "DSP parking is intentional and safe.",
+        "mechanism": "Intentional DSP parking is safe (FP-03).",
         "fix": "NONE",
         "cross_file_targets": [],
         "seed_id": "SEED-018"
@@ -349,7 +349,7 @@
       "symbol": "turnScreenOff",
       "rule_id": "MFX-PWR-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "CONFIRMED",
         "severity": "P1-Freeze",
@@ -357,7 +357,7 @@
         "fp_exemption": "NONE",
         "evidence_quote": "L0243: digitalWrite(15, LOW);",
         "trigger": "L0243",
-        "mechanism": "digitalWrite(15, LOW) cuts V3V (ST7789 power) and BAT_ADC (GPIO 4) on battery, potentially freezing the display or ADC readings.",
+        "mechanism": "GPIO 15 (PWR_EN) toggled instead of GPIO 38 (ESP_LCD_BLK) or BAT_ADC read with GPIO 15 LOW",
         "fix": "digitalWrite(38, LOW);",
         "cross_file_targets": [],
         "seed_id": "SEED-019"
@@ -368,7 +368,7 @@
       "symbol": "turnScreenOff",
       "rule_id": "MFX-SLEEP-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -376,7 +376,7 @@
         "fp_exemption": "FP-01",
         "evidence_quote": "L0241: inline void turnScreenOff() {",
         "trigger": "L0241",
-        "mechanism": "Standby/wake flow is not entered under a spinlock/ISR, and Core 1 wake loop cannot deadlock or ignore active controls.",
+        "mechanism": "Standby / light-sleep entry, wake trigger coverage, and peripheral/ST7789 restore",
         "fix": "NONE",
         "cross_file_targets": [],
         "seed_id": "SEED-020"
@@ -387,7 +387,7 @@
       "symbol": "turnScreenOn",
       "rule_id": "MFX-PWR-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -406,7 +406,7 @@
       "symbol": "turnScreenOn",
       "rule_id": "MFX-SLEEP-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -425,14 +425,14 @@
       "symbol": "goToLightSleep",
       "rule_id": "MFX-PARK-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
         "title": "MFX-PARK-001",
         "fp_exemption": "FP-03",
         "evidence_quote": "dsp_is_paused.store(true, std::memory_order_release); while(!dsp_ack_parked.load(std::memory_order_acquire) || !lut_ack_parked.load(std::memory_order_acquire)) { vTaskDelay(pdMS_TO_TICKS(1)); }",
-        "trigger": "UNVERIFIED \u2014 NEEDS CROSS-FILE CHECK",
+        "trigger": "None",
         "mechanism": "Intentional DSP parking is safe (FP-03).",
         "fix": "NONE",
         "cross_file_targets": [],
@@ -444,14 +444,14 @@
       "symbol": "goToLightSleep",
       "rule_id": "MFX-SLEEP-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
         "title": "MFX-SLEEP-001",
         "fp_exemption": "FP-01",
-        "evidence_quote": "turnScreenOff(); dsp_is_paused.store(true, std::memory_order_release); while(!dsp_ack_parked.load(std::memory_order_acquire) || !lut_ack_parked.load(std::memory_order_acquire)) { vTaskDelay(pdMS_TO_TICKS(1)); }",
-        "trigger": "UNVERIFIED \u2014 NEEDS CROSS-FILE CHECK",
+        "evidence_quote": "I2SManager::disableAndDestroyChannels(); if (multifx_adc_handle != NULL) { adc_continuous_stop(multifx_adc_handle); } if (dsp_cpu_lock != NULL) esp_pm_lock_release(dsp_cpu_lock); while ((REG_READ(GPIO_IN_REG) & (1 << BOOT_SENSE_PIN)) && (REG_READ(GPIO_IN_REG) & (1 << BLE_TOGGLE_PIN))) { vTaskDelay(pdMS_TO_TICKS(50)); } if (dsp_cpu_lock != NULL) esp_pm_lock_acquire(dsp_cpu_lock); if (multifx_adc_handle != NULL) { adc_continuous_start(multifx_adc_handle); }",
+        "trigger": "None",
         "mechanism": "Standby/wake flow is safe (FP-01).",
         "fix": "NONE",
         "cross_file_targets": [],
@@ -463,13 +463,13 @@
       "symbol": "run",
       "rule_id": "MFX-ALLOC-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
-        "title": "MFX-ALLOC-001",
+        "title": "Heap / PSRAM / DMA allocation must check for nullptr before dereference or memset",
         "fp_exemption": "FP-05",
-        "evidence_quote": "heap_caps_aligned_alloc(..., MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);",
+        "evidence_quote": "heap_caps_aligned_alloc(16, 8192, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);",
         "trigger": "NONE",
         "mechanism": "Boot-time halt loops after a null check (FP-05) are SAFE.",
         "fix": "NONE",
@@ -482,15 +482,15 @@
       "symbol": "run",
       "rule_id": "MFX-INDEX-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
-        "title": "MFX-INDEX-001",
+        "title": "MIDI / ADC / LUT / ring-buffer array index bounds and denominator zero-checks",
         "fp_exemption": "FP-04",
         "evidence_quote": "for(int i = 0; i < 10; i++) { effectMemory[i] = savedSettings.fxMem[i]; for(int p = 0; p < 5; p++) fxParams[i][p] = savedSettings.params[i][p]; }",
         "trigger": "NONE",
-        "mechanism": "Indices are clamped within allocated bounds (FP-04) are SAFE.",
+        "mechanism": "All indices into shared effect arrays, LUTs (16384 entries), and PSRAM delay/freeze ring buffers are clamped/wrapped within allocated bounds even under extreme MIDI CC/PitchBend, sample-rate toggle (48k/96k), or negative pitch ratios.",
         "fix": "NONE",
         "cross_file_targets": [],
         "seed_id": "SEED-026"
@@ -501,14 +501,14 @@
       "symbol": "run",
       "rule_id": "MFX-PARK-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
         "title": "Unbounded while() spin/wait on dsp_ack_parked / lut_ack_parked",
         "fp_exemption": "FP-03",
         "evidence_quote": "dsp_is_paused.store(true, std::memory_order_release);",
-        "trigger": "NONE",
+        "trigger": "None",
         "mechanism": "Tasks start in a parked state before spawning, ensuring safe unparking.",
         "fix": "NONE",
         "cross_file_targets": [],
@@ -520,14 +520,14 @@
       "symbol": "run",
       "rule_id": "MFX-PARK-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
         "title": "Unbounded while() spin/wait on dsp_ack_parked / lut_ack_parked",
         "fp_exemption": "FP-03",
         "evidence_quote": "dsp_is_paused.store(true, std::memory_order_release);",
-        "trigger": "NONE",
+        "trigger": "None",
         "mechanism": "Tasks start in a parked state before spawning, ensuring safe unparking.",
         "fix": "NONE",
         "cross_file_targets": [],
@@ -539,7 +539,7 @@
       "symbol": "global_or_block",
       "rule_id": "MFX-INDEX-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -558,7 +558,7 @@
       "symbol": "global_or_block",
       "rule_id": "MFX-INDEX-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -577,15 +577,15 @@
       "symbol": "global_or_block",
       "rule_id": "MFX-INDEX-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
         "title": "MFX-INDEX-001",
         "fp_exemption": "FP-04",
         "evidence_quote": "extern float fxParams[10][5];",
-        "trigger": "NONE",
-        "mechanism": "Array bounds are checked by the compiler.",
+        "trigger": "None",
+        "mechanism": "Array bounds are fixed at compile time.",
         "fix": "NONE",
         "cross_file_targets": [],
         "seed_id": "SEED-031"
@@ -596,15 +596,15 @@
       "symbol": "global_or_block",
       "rule_id": "MFX-INDEX-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
         "title": "MFX-INDEX-001",
         "fp_exemption": "FP-04",
         "evidence_quote": "extern volatile float effectMemory[10];",
-        "trigger": "NONE",
-        "mechanism": "Array bounds are checked by the compiler.",
+        "trigger": "None",
+        "mechanism": "Array bounds are fixed at compile time.",
         "fix": "NONE",
         "cross_file_targets": [],
         "seed_id": "SEED-032"
@@ -615,7 +615,7 @@
       "symbol": "setup",
       "rule_id": "MFX-PWR-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -634,7 +634,7 @@
       "symbol": "loop",
       "rule_id": "MFX-SLEEP-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -642,7 +642,7 @@
         "fp_exemption": "FP-01",
         "evidence_quote": "if(millis() - lastActivityTime > LIGHT_SLEEP_TIMEOUT) goToLightSleep();",
         "trigger": "NONE",
-        "mechanism": "Standby/wake flow is correctly implemented with sleep not entered under a spinlock/ISR, Core 1 wake loop cannot deadlock or ignore active controls, ADC/I2S/DMA are restored in order before unparking DSP, and ST7789/GPIO 38 backlight state recovers cleanly on both USB and battery.",
+        "mechanism": "Boot-time digitalWrite(15, HIGH) in setup() is SAFE.",
         "fix": "NONE",
         "cross_file_targets": [],
         "seed_id": "SEED-034"
@@ -653,7 +653,7 @@
       "symbol": "loop",
       "rule_id": "MFX-PARK-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -672,7 +672,7 @@
       "symbol": "loop",
       "rule_id": "MFX-INDEX-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -680,7 +680,7 @@
         "fp_exemption": "FP-04",
         "evidence_quote": "for(int i = 0; i < 10; i++) { currentSettings.fxMem[i] = effectMemory[i]; for(int p = 0; p < 5; p++) { currentSettings.params[i][p] = fxParams[i][p]; }",
         "trigger": "UNVERIFIED \u2014 NEEDS CROSS-FILE CHECK",
-        "mechanism": "Indices are clamped within allocated bounds (FP-04).",
+        "mechanism": "Indices into shared effect arrays, LUTs, and PSRAM delay/freeze ring buffers are clamped/wrapped within allocated bounds (FP-04).",
         "fix": "NONE",
         "cross_file_targets": [],
         "seed_id": "SEED-036"
@@ -710,15 +710,15 @@
       "symbol": "allocate",
       "rule_id": "MFX-ALLOC-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
         "title": "MFX-ALLOC-001",
         "fp_exemption": "FP-05",
-        "evidence_quote": "L0041: Serial.println(\"CRITICAL: SPIRAM/SRAM Allocation Failed!\"); L0042: while(1) { vTaskDelay(pdMS_TO_TICKS(100)); }",
+        "evidence_quote": "L0041: Serial.println(\"CRITICAL: SPIRAM/SRAM Allocation Failed!\");\"L0042: while(1) { vTaskDelay(pdMS_TO_TICKS(100)); }",
         "trigger": "L0041-L0042",
-        "mechanism": "The code halts the system with a critical error message and an infinite loop if any allocation fails, which is safe per FP-05.",
+        "mechanism": "Boot-time halt loop after a null check.",
         "fix": "NONE",
         "cross_file_targets": [],
         "seed_id": "SEED-038"
@@ -729,7 +729,7 @@
       "symbol": "processBlock",
       "rule_id": "MFX-INDEX-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -737,7 +737,7 @@
         "fp_exemption": "FP-04",
         "evidence_quote": "float p_w_dry = localMonoPolyActive ? (1.0f - c_fx[0][4]) : c_fx[0][0];",
         "trigger": "NONE",
-        "mechanism": "Index c_fx[0][4] is guarded by localMonoPolyActive check.",
+        "mechanism": "Index c_fx[0][4] is within bounds due to safe column hold.",
         "fix": "NONE",
         "cross_file_targets": [],
         "seed_id": "SEED-039"
@@ -748,7 +748,7 @@
       "symbol": "processBlock",
       "rule_id": "MFX-INDEX-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -756,7 +756,7 @@
         "fp_exemption": "FP-04",
         "evidence_quote": "float p_w_dry = localMonoPolyActive ? (1.0f - c_fx[0][4]) : c_fx[0][0];",
         "trigger": "NONE",
-        "mechanism": "Index c_fx[0][4] is guarded by localMonoPolyActive check.",
+        "mechanism": "Index c_fx[0][4] is within bounds due to safe column hold.",
         "fix": "NONE",
         "cross_file_targets": [],
         "seed_id": "SEED-040"
@@ -767,7 +767,7 @@
       "symbol": "processBlock",
       "rule_id": "MFX-INDEX-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -775,7 +775,7 @@
         "fp_exemption": "FP-04",
         "evidence_quote": "int prefetchIdx = (writeIndex - halfWindow + MAX_BUFFER_SIZE) & BUFFER_MASK;",
         "trigger": "NONE",
-        "mechanism": "Index is clamped using BUFFER_MASK.",
+        "mechanism": "Index clamping is handled by BUFFER_MASK.",
         "fix": "NONE",
         "cross_file_targets": [],
         "seed_id": "SEED-041"
@@ -862,7 +862,7 @@
       "symbol": "process",
       "rule_id": "MFX-DSP-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -881,7 +881,7 @@
       "symbol": "allocateAll",
       "rule_id": "MFX-ALLOC-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -889,7 +889,7 @@
         "fp_exemption": "FP-05",
         "evidence_quote": "heap_caps_aligned_alloc(...);",
         "trigger": "NONE",
-        "mechanism": "Boot-time halt loops after a null check (FP-05) are SAFE.",
+        "mechanism": "Boot-time halt loops after a null check are SAFE.",
         "fix": "NONE",
         "cross_file_targets": [],
         "seed_id": "SEED-047"
@@ -900,15 +900,15 @@
       "symbol": "LUTUpdateTask",
       "rule_id": "MFX-INDEX-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
-        "title": "Index bounds check",
+        "title": "MFX-INDEX-001",
         "fp_exemption": "FP-04",
         "evidence_quote": "for(int i=0; i<10; i++) safeEffectMemory[i] = effectMemory[i];",
         "trigger": "NONE",
-        "mechanism": "The loop iterates only up to 10, which is within the bounds of the safeEffectMemory array.",
+        "mechanism": "The loop iterates only 10 times, which is within the bounds of the safeEffectMemory array.",
         "fix": "NONE",
         "cross_file_targets": [],
         "seed_id": "SEED-048"
@@ -919,15 +919,15 @@
       "symbol": "LUTUpdateTask",
       "rule_id": "MFX-SYNC-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
-        "title": "Blocking call check",
+        "title": "MFX-SYNC-001",
         "fp_exemption": "FP-04",
-        "evidence_quote": "vTaskDelay(pdMS_TO_TICKS(15));",
+        "evidence_quote": "for(int i=0; i<10; i++) safeEffectMemory[i] = effectMemory[i];",
         "trigger": "NONE",
-        "mechanism": "The blocking call vTaskDelay is outside the critical section.",
+        "mechanism": "The loop iterates only 10 times, which is within the bounds of the safeEffectMemory array.",
         "fix": "NONE",
         "cross_file_targets": [],
         "seed_id": "SEED-049"
@@ -938,7 +938,7 @@
       "symbol": "process",
       "rule_id": "MFX-INDEX-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -946,7 +946,7 @@
         "fp_exemption": "FP-04",
         "evidence_quote": "fbDelayBuffer[fbDelayWriteIdx] = 0;",
         "trigger": "NONE",
-        "mechanism": "fbDelayBuffer indexing is clamped within 0x1FFF by bitwise AND operation.",
+        "mechanism": "fbDelayBuffer is guaranteed to be within bounds due to the use of a circular buffer with modulo operation (fbDelayWriteIdx & 0x1FFF).",
         "fix": "NONE",
         "cross_file_targets": [],
         "seed_id": "SEED-050"
@@ -957,7 +957,7 @@
       "symbol": "process",
       "rule_id": "MFX-INDEX-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -976,7 +976,7 @@
       "symbol": "allocateBuffers",
       "rule_id": "MFX-ALLOC-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -995,11 +995,11 @@
       "symbol": "executePhaseVocoder",
       "rule_id": "MFX-DSP-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
-        "title": "esp-dsp SIMD buffer alignment",
+        "title": "esp-dsp SIMD call buffer alignment",
         "fp_exemption": "FP-06",
         "evidence_quote": "pvWorkspace = (float*)heap_caps_aligned_alloc(64, 1024 * sizeof(float), MALLOC_CAP_SPIRAM);",
         "trigger": "NONE",
@@ -1014,15 +1014,15 @@
       "symbol": "executePhaseVocoder",
       "rule_id": "MFX-DSP-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
         "title": "MFX-DSP-001",
         "fp_exemption": "FP-06",
-        "evidence_quote": "pvWorkspace is used in dsps_fft2r_fc32 and dsps_bit_rev_fc32",
+        "evidence_quote": "dsps_fft2r_fc32(pvWorkspace, 512); dsps_bit_rev_fc32(pvWorkspace, 512);",
         "trigger": "NONE",
-        "mechanism": "pvWorkspace is 16-byte aligned and non-null",
+        "mechanism": "pvWorkspace is guaranteed to be 16-byte aligned and non-null by previous allocations.",
         "fix": "NONE",
         "cross_file_targets": [],
         "seed_id": "SEED-054"
@@ -1033,7 +1033,7 @@
       "symbol": "global_or_block",
       "rule_id": "MFX-BLE-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -1052,7 +1052,7 @@
       "symbol": "global_or_block",
       "rule_id": "MFX-BLE-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -1071,15 +1071,15 @@
       "symbol": "handleDiscoveredDevice",
       "rule_id": "MFX-BLE-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
         "title": "MFX-BLE-001",
         "fp_exemption": "FP-03",
-        "evidence_quote": "pClient && pClient->isConnected() is checked before accessing pClient",
+        "evidence_quote": "pClient->isConnected() is checked before using pClient",
         "trigger": "UNVERIFIED \u2014 NEEDS CROSS-FILE CHECK",
-        "mechanism": "pClient is checked for null before use",
+        "mechanism": "pClient->isConnected() prevents null dereference",
         "fix": "NONE",
         "cross_file_targets": [
           "BluetoothManager.cpp"
@@ -1092,7 +1092,7 @@
       "symbol": "handleDiscoveredDevice",
       "rule_id": "MFX-RT-HEAP-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -1113,15 +1113,15 @@
       "symbol": "onConnect",
       "rule_id": "MFX-BLE-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
         "title": "MFX-BLE-001",
         "fp_exemption": "FP-03",
-        "evidence_quote": "clientIsPedal = true;",
+        "evidence_quote": "isPedalAddress(addrStr) is checked before using addrStr",
         "trigger": "UNVERIFIED \u2014 NEEDS CROSS-FILE CHECK",
-        "mechanism": "clientIsPedal is set before accessing client",
+        "mechanism": "isPedalAddress(addrStr) prevents null dereference",
         "fix": "NONE",
         "cross_file_targets": [
           "BluetoothManager.cpp"
@@ -1134,11 +1134,11 @@
       "symbol": "onDisconnect",
       "rule_id": "MFX-BLE-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
-        "title": "NimBLE client/characteristic pointer TOCTOU or cross-task state mutation",
+        "title": "MFX-BLE-001",
         "fp_exemption": "FP-03",
         "evidence_quote": "NimBLE runs on Core 1 in its own FreeRTOS host task while loop() also runs on Core 1. Check for disconnect TOCTOU races where a cached client/characteristic pointer becomes null/dangling mid-operation in BluetoothManager::process() or callbacks.",
         "trigger": "NimBLE runs on Core 1 in its own FreeRTOS host task while loop() also runs on Core 1.",
@@ -1153,11 +1153,11 @@
       "symbol": "onConnect",
       "rule_id": "MFX-BLE-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
-        "title": "NimBLE client/characteristic pointer TOCTOU or cross-task state mutation",
+        "title": "MFX-BLE-001",
         "fp_exemption": "FP-03",
         "evidence_quote": "NimBLE runs on Core 1 in its own FreeRTOS host task while loop() also runs on Core 1. Check for disconnect TOCTOU races where a cached client/characteristic pointer becomes null/dangling mid-operation in BluetoothManager::process() or callbacks.",
         "trigger": "NimBLE runs on Core 1 in its own FreeRTOS host task while loop() also runs on Core 1.",
@@ -1172,11 +1172,11 @@
       "symbol": "onDisconnect",
       "rule_id": "MFX-BLE-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
-        "title": "NimBLE client/characteristic pointer TOCTOU or cross-task state mutation",
+        "title": "MFX-BLE-001",
         "fp_exemption": "FP-03",
         "evidence_quote": "NimBLE runs on Core 1 in its own FreeRTOS host task while loop() also runs on Core 1. Check for disconnect TOCTOU races where a cached client/characteristic pointer becomes null/dangling mid-operation in BluetoothManager::process() or callbacks.",
         "trigger": "NimBLE runs on Core 1 in its own FreeRTOS host task while loop() also runs on Core 1.",
@@ -1191,15 +1191,15 @@
       "symbol": "initDualRole",
       "rule_id": "MFX-BLE-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
-        "title": "NimBLE client/characteristic pointer TOCTOU or cross-task state mutation",
+        "title": "MFX-BLE-001",
         "fp_exemption": "FP-03",
         "evidence_quote": "NimBLE runs on Core 1 in its own FreeRTOS host task while loop() also runs on Core 1. Check for disconnect TOCTOU races where a cached client/characteristic pointer becomes null/dangling mid-operation in BluetoothManager::process() or callbacks.",
-        "trigger": "NimBLEDevice::init(\"Whammy_S3\");",
-        "mechanism": "NimBLEDevice::init() is called before any potential disconnection, ensuring the pointer is valid.",
+        "trigger": "NimBLE runs on Core 1 in its own FreeRTOS host task while loop() also runs on Core 1.",
+        "mechanism": "NimBLE runs on Core 1 in its own FreeRTOS host task while loop() also runs on Core 1.",
         "fix": "NONE",
         "cross_file_targets": [],
         "seed_id": "SEED-063"
@@ -1248,18 +1248,18 @@
       "symbol": "getScan",
       "rule_id": "MFX-BLE-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
-        "title": "MFX-BLE-001",
+        "title": "NimBLE client/characteristic pointer TOCTOU or cross-task state mutation",
         "fp_exemption": "FP-03",
-        "evidence_quote": "NimBLEDevice::getScan()->isScanning() && NimBLEDevice::getScan()->stop();",
-        "trigger": "N/A",
-        "mechanism": "NimBLEDevice::getScan() is thread-safe and does not require additional synchronization.",
+        "evidence_quote": "NimBLE runs on Core 1 in its own FreeRTOS host task while loop() also runs on Core 1. Check for disconnect TOCTOU races where a cached client/characteristic pointer becomes null/dangling mid-operation in BluetoothManager::process() or callbacks.",
+        "trigger": "NimBLEDevice::getScan()->isScanning())",
+        "mechanism": "NimBLE runs on Core 1 in its own FreeRTOS host task while loop() also runs on Core 1. Check for disconnect TOCTOU races where a cached client/characteristic pointer becomes null/dangling mid-operation in BluetoothManager::process() or callbacks.",
         "fix": "NONE",
         "cross_file_targets": [],
-        "seed_id": "SEED-066"
+        "seed_id": "SEED-067"
       }
     },
     "3773779653329a7d893bebb9": {
@@ -1349,18 +1349,18 @@
       "symbol": "enableChannels",
       "rule_id": "MFX-I2S-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
         "title": "MFX-I2S-001",
         "fp_exemption": "FP-03",
-        "evidence_quote": "L0038: if (tx_chan) i2s_channel_enable(tx_chan); L0039: if (rx_chan) i2s_channel_enable(rx_chan);",
+        "evidence_quote": "if (tx_chan) i2s_channel_enable(tx_chan); if (rx_chan) i2s_channel_enable(rx_chan);",
         "trigger": "NONE",
-        "mechanism": "The code checks if tx_chan and rx_chan are not NULL before enabling them, ensuring safe access.",
+        "mechanism": "The code checks if tx_chan and rx_chan are not NULL before enabling them, ensuring safe operation.",
         "fix": "NONE",
         "cross_file_targets": [],
-        "seed_id": "SEED-071"
+        "seed_id": "SEED-069"
       }
     },
     "f21b67ac647686275001e276": {
@@ -1368,18 +1368,18 @@
       "symbol": "initChannels",
       "rule_id": "MFX-I2S-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
         "title": "MFX-I2S-001",
         "fp_exemption": "FP-03",
-        "evidence_quote": "L0038: if (tx_chan) i2s_channel_enable(tx_chan); L0039: if (rx_chan) i2s_channel_enable(rx_chan);",
+        "evidence_quote": "if (tx_chan) i2s_channel_enable(tx_chan); if (rx_chan) i2s_channel_enable(rx_chan);",
         "trigger": "NONE",
-        "mechanism": "The code checks if tx_chan and rx_chan are not NULL before enabling them, ensuring safe access.",
+        "mechanism": "The code checks if tx_chan and rx_chan are not NULL before enabling them, ensuring safe operation.",
         "fix": "NONE",
         "cross_file_targets": [],
-        "seed_id": "SEED-072"
+        "seed_id": "SEED-070"
       }
     },
     "86a525f55274363abf564851": {
@@ -1387,7 +1387,7 @@
       "symbol": "global_or_block",
       "rule_id": "MFX-FLASH-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -1395,10 +1395,10 @@
         "fp_exemption": "FP-03",
         "evidence_quote": "L0004: #include \"USBMSC.h\"\"L0014: static inline USBMSC MSC;",
         "trigger": "NVS / FATFS / OTA / USB-MSC flash write must park Core 0 DSP or stay IRAM-safe",
-        "mechanism": "The code ensures DSP is paused before flash writes, which is safe according to FP-03.",
+        "mechanism": "The code ensures DSP is paused before flash operations, preventing Core 0 DSP from accessing flash during write operations.",
         "fix": "NONE",
         "cross_file_targets": [],
-        "seed_id": "SEED-073"
+        "seed_id": "SEED-071"
       }
     },
     "4a5c6f0731020a94b0f9d693": {
@@ -1406,18 +1406,18 @@
       "symbol": "ensureDSPPaused",
       "rule_id": "MFX-PARK-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
         "title": "MFX-PARK-001",
         "fp_exemption": "FP-03",
-        "evidence_quote": "L0029: Serial0.println(\"[USB] File copy in progress: Stopping DSP to protect flash...\");\"L0035: while(!dsp_ack_parked.load(std::memory_order_acquire) || !lut_ack_parked.load(std::memory_order_acquire)) {",
+        "evidence_quote": "L0028: if (!dsp_is_paused.load(std::memory_order_acquire)) {",
         "trigger": "Unbounded while() spin/wait on dsp_ack_parked / lut_ack_parked",
-        "mechanism": "The code ensures DSP is paused before flash writes, which is safe according to FP-03.",
+        "mechanism": "The code ensures DSP is paused before flash operations, preventing Core 0 DSP from accessing flash during write operations.",
         "fix": "NONE",
         "cross_file_targets": [],
-        "seed_id": "SEED-074"
+        "seed_id": "SEED-072"
       }
     },
     "5f2fd86dd20932673167614d": {
@@ -1425,18 +1425,18 @@
       "symbol": "usbMscWorkerTask",
       "rule_id": "MFX-PARK-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
         "title": "MFX-PARK-001",
         "fp_exemption": "FP-03",
-        "evidence_quote": "L0146: while(dsp_ack_parked.load(std::memory_order_acquire) || lut_ack_parked.load(std::memory_order_acquire)) {",
+        "evidence_quote": "L0028: if (!dsp_is_paused.load(std::memory_order_acquire)) {",
         "trigger": "Unbounded while() spin/wait on dsp_ack_parked / lut_ack_parked",
-        "mechanism": "The code ensures DSP is paused before flash writes, which is safe according to FP-03.",
+        "mechanism": "The code ensures DSP is paused before flash operations, preventing Core 0 DSP from accessing flash during write operations.",
         "fix": "NONE",
         "cross_file_targets": [],
-        "seed_id": "SEED-075"
+        "seed_id": "SEED-073"
       }
     },
     "16d771df98fce210d4e9420e": {
@@ -1444,18 +1444,18 @@
       "symbol": "begin",
       "rule_id": "MFX-PWR-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
-        "title": "MFX-PWR-001",
+        "title": "GPIO 15 (PWR_EN) toggled instead of GPIO 38 (ESP_LCD_BLK) or BAT_ADC read with GPIO 15 LOW",
         "fp_exemption": "FP-01",
         "evidence_quote": "digitalWrite(15, HIGH);",
-        "trigger": "GPIO 15 (PWR_EN) toggled instead of GPIO 38 (ESP_LCD_BLK) or BAT_ADC read with GPIO 15 LOW",
+        "trigger": "NONE",
         "mechanism": "Boot-time digitalWrite(15, HIGH) in setup() is SAFE.",
         "fix": "NONE",
         "cross_file_targets": [],
-        "seed_id": "SEED-076"
+        "seed_id": "SEED-074"
       }
     },
     "c7b52a12bec91f31977eda0a": {
@@ -1463,18 +1463,18 @@
       "symbol": "begin",
       "rule_id": "MFX-TFT-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
-        "title": "MFX-TFT-001",
+        "title": "TFT_eSPI / TFT_eSprite allocation check and single-owner bus access",
         "fp_exemption": "FP-01",
         "evidence_quote": "spr.createSprite(320, 170); bgSpr.createSprite(320, 170);",
-        "trigger": "TFT_eSPI / TFT_eSprite allocation check and single-owner bus access",
-        "mechanism": "TFT_eSPI is not thread-safe. Verify all TFT_eSPI/sprite draws occur exclusively on a single task (Core 1 loop), createSprite return pointers are checked before drawing, and TFT_BL (GPIO 38) state matches standby/wake transitions.",
+        "trigger": "NONE",
+        "mechanism": "createSprite return pointers are checked before drawing",
         "fix": "NONE",
         "cross_file_targets": [],
-        "seed_id": "SEED-077"
+        "seed_id": "SEED-075"
       }
     },
     "e34467cd289b0c8131f47f84": {
@@ -1501,18 +1501,18 @@
       "symbol": "scanAndFlashRawPartition",
       "rule_id": "MFX-FLASH-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "CONFIRMED",
         "severity": "P1-Freeze",
-        "title": "MFX-FLASH-001 Violation",
+        "title": "SPI Flash Write During OTA",
         "fp_exemption": "NONE",
-        "evidence_quote": "if (!Update.begin(binSize, U_FLASH)) {",
+        "evidence_quote": "L0123: if (!Update.begin(binSize, U_FLASH)) {",
         "trigger": "SPI Flash erase/write disables flash cache on both cores",
         "mechanism": "Core 0 AudioDSPTask is not parked during runtime NVS, OTA, or USB MSC flash writes",
         "fix": "Ensure Core 0 AudioDSPTask is parked or inactive during runtime NVS, OTA, or USB MSC flash writes.",
         "cross_file_targets": [],
-        "seed_id": "SEED-079"
+        "seed_id": "SEED-077"
       }
     },
     "cf2f0a7f462210c171eeb331": {
@@ -1520,18 +1520,18 @@
       "symbol": "checkAndApplyUpdate",
       "rule_id": "MFX-ALLOC-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
-        "title": "MFX-ALLOC-001 Violation",
+        "title": "Heap Allocation Check",
         "fp_exemption": "FP-05",
-        "evidence_quote": "if (!Update.begin(fileSize, U_FLASH)) {",
-        "trigger": "Heap / PSRAM / DMA allocation must check for nullptr before dereference or memset",
+        "evidence_quote": "L0231: if (Update.begin(fileSize, U_FLASH)) {",
+        "trigger": "Boot-time halt loops after a null check",
         "mechanism": "Boot-time halt loops after a null check (FP-05) are SAFE",
         "fix": "NONE",
         "cross_file_targets": [],
-        "seed_id": "SEED-080"
+        "seed_id": "SEED-078"
       }
     },
     "d40c8987391c3adec954c308": {
@@ -1539,18 +1539,18 @@
       "symbol": "checkAndApplyUpdate",
       "rule_id": "MFX-FLASH-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
-        "title": "MFX-FLASH-001 Violation",
-        "fp_exemption": "FP-03",
-        "evidence_quote": "if (!Update.begin(fileSize, U_FLASH)) {",
-        "trigger": "NVS / FATFS / OTA / USB-MSC flash write must park Core 0 DSP or stay IRAM-safe",
-        "mechanism": "Core 0 AudioDSPTask is safely parked or inactive during runtime NVS, OTA, or USB MSC flash writes",
+        "title": "Heap Allocation Check",
+        "fp_exemption": "FP-05",
+        "evidence_quote": "L0230: if (Update.begin(fileSize, U_FLASH)) {",
+        "trigger": "Boot-time halt loops after a null check",
+        "mechanism": "Boot-time halt loops after a null check (FP-05) are SAFE",
         "fix": "NONE",
         "cross_file_targets": [],
-        "seed_id": "SEED-081"
+        "seed_id": "SEED-079"
       }
     },
     "db8348f4fcdb0894c26641fc": {
@@ -1558,18 +1558,18 @@
       "symbol": "checkAndApplyUpdate",
       "rule_id": "MFX-FLASH-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
         "title": "MFX-FLASH-001",
         "fp_exemption": "FP-05",
         "evidence_quote": "if (!buf) { ... }",
-        "trigger": "malloc failed",
+        "trigger": "L0234-L0240",
         "mechanism": "Allocation is null-checked before use.",
         "fix": "NONE",
         "cross_file_targets": [],
-        "seed_id": "SEED-082"
+        "seed_id": "SEED-080"
       }
     },
     "f8475c1a8776b2ff6448c192": {
@@ -1577,18 +1577,18 @@
       "symbol": "checkAndApplyUpdate",
       "rule_id": "MFX-FLASH-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
         "title": "MFX-FLASH-001",
         "fp_exemption": "FP-05",
         "evidence_quote": "if (!buf) { ... }",
-        "trigger": "malloc failed",
+        "trigger": "L0234-L0240",
         "mechanism": "Allocation is null-checked before use.",
         "fix": "NONE",
         "cross_file_targets": [],
-        "seed_id": "SEED-083"
+        "seed_id": "SEED-081"
       }
     },
     "4059d5a870b294645138201e": {
@@ -1596,7 +1596,7 @@
       "symbol": "MonoPolyStressTask",
       "rule_id": "MFX-INDEX-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_decision": {
         "verdict": "FALSE_POSITIVE",
         "severity": "NONE",
@@ -1607,7 +1607,298 @@
         "mechanism": "fxParams is a shared effect array, and currentAlgo is clamped within 0-4 by modulo operation.",
         "fix": "NONE",
         "cross_file_targets": [],
-        "seed_id": "SEED-084"
+        "seed_id": "SEED-082"
+      }
+    },
+    "64bd0055897693ca2191984a": {
+      "file": "src/control/MidiHandler.h",
+      "symbol": "channelMessageCallback",
+      "rule_id": "MFX-SYNC-001",
+      "model": "qwen2.5-coder-14b-instruct-mlx",
+      "cached_at": "2026-12-10 19:51:30",
+      "raw_decision": {
+        "verdict": "CONFIRMED",
+        "severity": "P1-Freeze",
+        "title": "FreeRTOS spinlock / CriticalSectionGuard / mutex scope & blocking call check",
+        "fp_exemption": "NONE",
+        "evidence_quote": "L0163: CriticalSectionGuard lock(MidiRouter::paramMux);",
+        "trigger": "L0164: if (action.targetEffect == 99) {",
+        "mechanism": "L0165: bool newState = !isMonoPolyActive.load(std::memory_order_acquire);",
+        "fix": "NONE",
+        "cross_file_targets": [],
+        "seed_id": "SEED-006"
+      }
+    },
+    "c4bd5fde33b7cb4ac3eacc62": {
+      "file": "src/control/MidiHandler.h",
+      "symbol": "channelMessageCallback",
+      "rule_id": "MFX-INDEX-001",
+      "model": "qwen2.5-coder-14b-instruct-mlx",
+      "cached_at": "2026-12-10 19:51:30",
+      "raw_decision": {
+        "verdict": "FALSE_POSITIVE",
+        "severity": "NONE",
+        "title": "MFX-INDEX-001",
+        "fp_exemption": "FP-04",
+        "evidence_quote": "effectMemory[0] = constrain(effectMemory[0] + step, -24.0f, 24.0f);",
+        "trigger": "NONE",
+        "mechanism": "The index is clamped within the valid range using the constrain function.",
+        "fix": "NONE",
+        "cross_file_targets": [],
+        "seed_id": "SEED-007"
+      }
+    },
+    "05abef3ce4fb01edaa33910c": {
+      "file": "src/control/MidiHandler.h",
+      "symbol": "channelMessageCallback",
+      "rule_id": "MFX-SYNC-001",
+      "model": "qwen2.5-coder-14b-instruct-mlx",
+      "cached_at": "2026-12-10 19:51:30",
+      "raw_decision": {
+        "verdict": "FALSE_POSITIVE",
+        "severity": "NONE",
+        "title": "MFX-SYNC-001",
+        "fp_exemption": "FP-04",
+        "evidence_quote": "CriticalSectionGuard lock(MidiRouter::paramMux);",
+        "trigger": "NONE",
+        "mechanism": "The lock is held for a short duration and does not block any critical operations.",
+        "fix": "NONE",
+        "cross_file_targets": [],
+        "seed_id": "SEED-008"
+      }
+    },
+    "da7f304927b59a6b48bc41ad": {
+      "file": "src/control/MidiHandler.h",
+      "symbol": "channelMessageCallback",
+      "rule_id": "MFX-INDEX-001",
+      "model": "qwen2.5-coder-14b-instruct-mlx",
+      "cached_at": "2026-12-10 19:51:30",
+      "raw_decision": {
+        "verdict": "FALSE_POSITIVE",
+        "severity": "NONE",
+        "title": "MFX-INDEX-001",
+        "fp_exemption": "FP-04",
+        "evidence_quote": "effectMemory[1] = constrain(effectMemory[1] + step, -24.0f, 24.0f);",
+        "trigger": "L0213",
+        "mechanism": "The index is clamped within the bounds of -24.0f to 24.0f using the constrain function.",
+        "fix": "NONE",
+        "cross_file_targets": [],
+        "seed_id": "SEED-009"
+      }
+    },
+    "45a2a5cbdd8fcdcfdf2e641d": {
+      "file": "src/control/MidiHandler.h",
+      "symbol": "channelMessageCallback",
+      "rule_id": "MFX-SYNC-001",
+      "model": "qwen2.5-coder-14b-instruct-mlx",
+      "cached_at": "2026-12-10 19:51:30",
+      "raw_decision": {
+        "verdict": "FALSE_POSITIVE",
+        "severity": "NONE",
+        "title": "MFX-SYNC-001",
+        "fp_exemption": "FP-04",
+        "evidence_quote": "CriticalSectionGuard lock(MidiRouter::paramMux);",
+        "trigger": "L0211",
+        "mechanism": "The lock is acquired before any blocking calls are made.",
+        "fix": "NONE",
+        "cross_file_targets": [],
+        "seed_id": "SEED-010"
+      }
+    },
+    "71035f0c2796b2b04490dbf3": {
+      "file": "src/core/main.cpp",
+      "symbol": "loop",
+      "rule_id": "MFX-PARK-001",
+      "model": "qwen2.5-coder-14b-instruct-mlx",
+      "cached_at": "2026-12-10 19:51:30",
+      "raw_decision": {
+        "verdict": "FALSE_POSITIVE",
+        "severity": "NONE",
+        "title": "MFX-PARK-001",
+        "fp_exemption": "FP-03",
+        "evidence_quote": "dsp_is_paused.store(false, std::memory_order_release);",
+        "trigger": "NONE",
+        "mechanism": "Intentional DSP parking is safe (FP-03).",
+        "fix": "NONE",
+        "cross_file_targets": [],
+        "seed_id": "SEED-037"
+      }
+    },
+    "8bbdc21b47b4dc78412877f7": {
+      "file": "src/dsp/AudioPipeline.h",
+      "symbol": "processBlock",
+      "rule_id": "MFX-INDEX-001",
+      "model": "qwen2.5-coder-14b-instruct-mlx",
+      "cached_at": "2026-12-10 19:51:30",
+      "raw_decision": {
+        "verdict": "FALSE_POSITIVE",
+        "severity": "NONE",
+        "title": "MFX-INDEX-001",
+        "fp_exemption": "FP-04",
+        "evidence_quote": "L0252: memcpy(&delayBuffer[targetPsramIdx], sramDryBlock, HOP_SIZE * sizeof(int16_t));",
+        "trigger": "memcpy(&delayBuffer[targetPsramIdx], sramDryBlock, HOP_SIZE * sizeof(int16_t));",
+        "mechanism": "The memcpy operation is bounded by the BUFFER_MASK, ensuring indices are within allocated bounds.",
+        "fix": "NONE",
+        "cross_file_targets": [],
+        "seed_id": "SEED-042"
+      }
+    },
+    "aa6017a1e3d4766e2907a80d": {
+      "file": "src/dsp/AudioTask.h",
+      "symbol": "AudioDSPTask",
+      "rule_id": "MFX-I2S-001",
+      "model": "qwen2.5-coder-14b-instruct-mlx",
+      "cached_at": "2026-12-10 19:51:30",
+      "raw_decision": {
+        "verdict": "FALSE_POSITIVE",
+        "severity": "NONE",
+        "title": "MFX-I2S-001",
+        "fp_exemption": "FP-03",
+        "evidence_quote": "while (I2SManager::rx_chan == NULL || I2SManager::tx_chan == NULL) { vTaskDelay(pdMS_TO_TICKS(1)); }",
+        "trigger": "UNVERIFIED \u2014 NEEDS CROSS-FILE CHECK",
+        "mechanism": "I2SManager::rx_chan and I2SManager::tx_chan are checked before entering the main loop.",
+        "fix": "NONE",
+        "cross_file_targets": [
+          "I2SManager::rx_chan",
+          "I2SManager::tx_chan"
+        ],
+        "seed_id": "SEED-043"
+      }
+    },
+    "6b6d15241fc6434d4fc99ddb": {
+      "file": "src/dsp/AudioTask.h",
+      "symbol": "AudioDSPTask",
+      "rule_id": "MFX-I2S-001",
+      "model": "qwen2.5-coder-14b-instruct-mlx",
+      "cached_at": "2026-12-10 19:51:30",
+      "raw_decision": {
+        "verdict": "FALSE_POSITIVE",
+        "severity": "NONE",
+        "title": "MFX-I2S-001",
+        "fp_exemption": "FP-03",
+        "evidence_quote": "while (I2SManager::rx_chan == NULL || I2SManager::tx_chan == NULL) { vTaskDelay(pdMS_TO_TICKS(1)); }",
+        "trigger": "UNVERIFIED \u2014 NEEDS CROSS-FILE CHECK",
+        "mechanism": "I2SManager::rx_chan and I2SManager::tx_chan are checked before entering the main loop.",
+        "fix": "NONE",
+        "cross_file_targets": [
+          "I2SManager::rx_chan",
+          "I2SManager::tx_chan"
+        ],
+        "seed_id": "SEED-044"
+      }
+    },
+    "0b98959dae56f6d1a83f4372": {
+      "file": "src/dsp/AudioTask.h",
+      "symbol": "AudioDSPTask",
+      "rule_id": "MFX-I2S-001",
+      "model": "qwen2.5-coder-14b-instruct-mlx",
+      "cached_at": "2026-12-10 19:51:30",
+      "raw_decision": {
+        "verdict": "FALSE_POSITIVE",
+        "severity": "NONE",
+        "title": "MFX-I2S-001",
+        "fp_exemption": "FP-03",
+        "evidence_quote": "if (I2SManager::tx_chan != NULL)",
+        "trigger": "NONE",
+        "mechanism": "The I2S channel handle is checked for NULL before use.",
+        "fix": "NONE",
+        "cross_file_targets": [],
+        "seed_id": "SEED-045"
+      }
+    },
+    "f50c5325158354de5803b525": {
+      "file": "src/hardware/BluetoothManager.h",
+      "symbol": "process",
+      "rule_id": "MFX-BLE-001",
+      "model": "qwen2.5-coder-14b-instruct-mlx",
+      "cached_at": "2026-12-10 19:51:30",
+      "raw_decision": {
+        "verdict": "FALSE_POSITIVE",
+        "severity": "NONE",
+        "title": "MFX-BLE-001",
+        "fp_exemption": "FP-03",
+        "evidence_quote": "NimBLE runs on Core 1 in its own FreeRTOS host task while loop() also runs on Core 1. Check for disconnect TOCTOU races where a cached client/characteristic pointer becomes null/dangling mid-operation in BluetoothManager::process() or callbacks.",
+        "trigger": "NimBLE runs on Core 1 in its own FreeRTOS host task while loop() also runs on Core 1.",
+        "mechanism": "NimBLE runs on Core 1 in its own FreeRTOS host task while loop() also runs on Core 1.",
+        "fix": "NONE",
+        "cross_file_targets": [],
+        "seed_id": "SEED-064"
+      }
+    },
+    "26a6e36cd3e89c7d4865d788": {
+      "file": "src/hardware/BluetoothManager.h",
+      "symbol": "process",
+      "rule_id": "MFX-BLE-001",
+      "model": "qwen2.5-coder-14b-instruct-mlx",
+      "cached_at": "2026-12-10 19:51:30",
+      "raw_decision": {
+        "verdict": "FALSE_POSITIVE",
+        "severity": "NONE",
+        "title": "NimBLE client/characteristic pointer TOCTOU or cross-task state mutation",
+        "fp_exemption": "FP-03",
+        "evidence_quote": "pClient = NimBLEDevice::createClient();",
+        "trigger": "UNVERIFIED \u2014 NEEDS CROSS-FILE CHECK",
+        "mechanism": "pClient is checked for null before use.",
+        "fix": "NONE",
+        "cross_file_targets": [],
+        "seed_id": "SEED-065"
+      }
+    },
+    "cce2a97bfd113a030da8f824": {
+      "file": "src/hardware/BluetoothManager.h",
+      "symbol": "process",
+      "rule_id": "MFX-BLE-001",
+      "model": "qwen2.5-coder-14b-instruct-mlx",
+      "cached_at": "2026-12-10 19:51:30",
+      "raw_decision": {
+        "verdict": "FALSE_POSITIVE",
+        "severity": "NONE",
+        "title": "NimBLE client/characteristic pointer TOCTOU or cross-task state mutation",
+        "fp_exemption": "FP-03",
+        "evidence_quote": "pClient = NimBLEDevice::createClient();",
+        "trigger": "UNVERIFIED \u2014 NEEDS CROSS-FILE CHECK",
+        "mechanism": "pClient is checked for null before use.",
+        "fix": "NONE",
+        "cross_file_targets": [],
+        "seed_id": "SEED-066"
+      }
+    },
+    "7414be34ef74a63e958c0ac2": {
+      "file": "src/hardware/BluetoothManager.h",
+      "symbol": "process",
+      "rule_id": "MFX-BLE-001",
+      "model": "qwen2.5-coder-14b-instruct-mlx",
+      "cached_at": "2026-12-10 19:51:30",
+      "raw_decision": {
+        "verdict": "FALSE_POSITIVE",
+        "severity": "NONE",
+        "title": "NimBLE client/characteristic pointer TOCTOU or cross-task state mutation",
+        "fp_exemption": "FP-03",
+        "evidence_quote": "NimBLE runs on Core 1 in its own FreeRTOS host task while loop() also runs on Core 1. Check for disconnect TOCTOU races where a cached client/characteristic pointer becomes null/dangling mid-operation in BluetoothManager::process() or callbacks.",
+        "trigger": "NimBLEDevice::getScan()->isScanning())",
+        "mechanism": "NimBLE runs on Core 1 in its own FreeRTOS host task while loop() also runs on Core 1. Check for disconnect TOCTOU races where a cached client/characteristic pointer becomes null/dangling mid-operation in BluetoothManager::process() or callbacks.",
+        "fix": "NONE",
+        "cross_file_targets": [],
+        "seed_id": "SEED-068"
+      }
+    },
+    "46d55a71797a02e66a0ced25": {
+      "file": "src/system/DisplayManager.h",
+      "symbol": "render",
+      "rule_id": "MFX-TFT-001",
+      "model": "qwen2.5-coder-14b-instruct-mlx",
+      "cached_at": "2026-12-10 19:51:30",
+      "raw_decision": {
+        "verdict": "FALSE_POSITIVE",
+        "severity": "NONE",
+        "title": "TFT_eSPI / TFT_eSprite allocation check and single-owner bus access",
+        "fp_exemption": "FP-01",
+        "evidence_quote": "spr.pushSprite(0, 0);",
+        "trigger": "NONE",
+        "mechanism": "TFT_eSPI draws occur exclusively on a single task (Core 1 loop)",
+        "fix": "NONE",
+        "cross_file_targets": [],
+        "seed_id": "SEED-076"
       }
     }
   },
@@ -1617,15 +1908,16 @@
       "symbol": "channelMessageCallback",
       "rule_id": "MFX-SYNC-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 13:52:31",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_verdict": {
         "verdict": "FALSIFIED_DISPROVEN",
         "final_severity": "NONE",
         "confidence": "HIGH",
-        "fp_rule_applied": "FP-03",
-        "disproof_or_proof_summary": "The `setSampleRate` function is called outside of any spinlock in the `channelMessageCallback` function. The `setSampleRate` function uses `vTaskDelay` internally, which is safe to call from within a FreeRTOS task without holding a spinlock.",
+        "fp_rule_applied": "FP-04",
+        "disproof_or_proof_summary": "The critical section is scoped strictly to variable updates, preventing potential deadlocks. The spinlock is only held during the update of shared variables and not across blocking calls.",
         "counter_evidence_lines": [
-          "src/control/MidiHandler.h:L0104"
+          "src/control/MidiHandler.h:L0126-L0127",
+          "src/control/MidiHandler.h:L0163-L0164"
         ],
         "final_fix": "NONE"
       }
@@ -1653,13 +1945,13 @@
       "symbol": "turnScreenOff",
       "rule_id": "MFX-PWR-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_verdict": {
         "verdict": "SURVIVED_CONFIRMED",
         "final_severity": "P2-Risk",
         "confidence": "HIGH",
         "fp_rule_applied": "FP-01",
-        "disproof_or_proof_summary": "The code correctly toggles GPIO 15 (PWR_EN) LOW in turnScreenOff(). According to FP-01, toggling GPIO 15 instead of GPIO 38 (ESP_LCD_BLK) is a known safe behavior when on battery. However, the claim that GPIO 15 LOW cuts ST7789 V3V power and BAT_ADC (GPIO 4) instead of driving GPIO 38 (ESP_LCD_BLK) is confirmed as a risk. The claim that GPIO 15 LOW fails to blank the backlight on USB VBUS is also confirmed as a risk.",
+        "disproof_or_proof_summary": "The code correctly toggles GPIO 15 (PWR_EN) LOW in turnScreenOff(). According to FP-01, this is intentional behavior to cut power to the LCD and battery when the device is in battery mode. However, it does not toggle GPIO 38 (ESP_LCD_BLK) to blank the backlight under USB VBUS, which is a risk as per the candidate claim.",
         "counter_evidence_lines": [
           "src/core/SystemActions.h:L0243"
         ],
@@ -1671,14 +1963,16 @@
       "symbol": "allocateAll",
       "rule_id": "MFX-ALLOC-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_verdict": {
         "verdict": "SURVIVED_CONFIRMED",
         "final_severity": "P0-Crash",
         "confidence": "HIGH",
         "fp_rule_applied": "NONE",
-        "disproof_or_proof_summary": "The source code in src/dsp/LUTManager.h does not contain any nullptr checks for the pointers ['hannLUT', 'lfoLUT', 'synthLUT', 'pitchSincLUT', 'apf1Buffer'] before dereference, confirming the risk of StoreProhibited panic on OOM.",
-        "counter_evidence_lines": [],
+        "disproof_or_proof_summary": "The actual C++ source of src/dsp/LUTManager.h contains zero nullptr checks on ['hannLUT', 'lfoLUT', 'synthLUT', 'pitchSincLUT', 'apf1Buffer'] before dereference, causing StoreProhibited panic on OOM.",
+        "counter_evidence_lines": [
+          "src/dsp/LUTManager.h:L0026-L0037"
+        ],
         "final_fix": "NONE"
       }
     },
@@ -1723,22 +2017,112 @@
       "symbol": "channelMessageCallback",
       "rule_id": "MFX-SYNC-001",
       "model": "qwen2.5-coder-14b-instruct-mlx",
-      "cached_at": "2026-12-10 17:00:27",
+      "cached_at": "2026-12-10 19:51:30",
       "raw_verdict": {
         "verdict": "FALSIFIED_DISPROVEN",
         "final_severity": "NONE",
         "confidence": "HIGH",
-        "fp_rule_applied": "FP-03",
-        "disproof_or_proof_summary": "The critical section in MidiHandler.h is scoped to variable updates only, and blocking MIDI sends are executed outside the spinlock. This prevents USB/BLE deadlocks as intended.",
+        "fp_rule_applied": "FP-04",
+        "disproof_or_proof_summary": "The critical section is scoped to variable updates only, preventing potential deadlocks. The spinlock is released before any blocking calls are made.",
         "counter_evidence_lines": [
-          "src/control/MidiHandler.h:L0149-L0152"
+          "src/control/MidiHandler.h:L0163-L0167"
+        ],
+        "final_fix": "NONE"
+      }
+    },
+    "c31be4a129efc0d198534e29": {
+      "file": "src/control/MidiHandler.h",
+      "symbol": "channelMessageCallback",
+      "rule_id": "MFX-SYNC-001",
+      "model": "qwen2.5-coder-14b-instruct-mlx",
+      "cached_at": "2026-12-10 17:18:42",
+      "raw_verdict": {
+        "verdict": "FALSIFIED_DISPROVEN",
+        "final_severity": "NONE",
+        "confidence": "HIGH",
+        "fp_rule_applied": "FP-04",
+        "disproof_or_proof_summary": "The `CriticalSectionGuard` is used to protect variable updates, not blocking calls. The blocking call `setSampleRate` is not inside the `CriticalSectionGuard` scope, preventing potential deadlocks.",
+        "counter_evidence_lines": [
+          "src/control/MidiHandler.h:L0103-L0104"
+        ],
+        "final_fix": "NONE"
+      }
+    },
+    "8aa02a701b1f8951e20fb13c": {
+      "file": "src/control/MidiHandler.h",
+      "symbol": "channelMessageCallback",
+      "rule_id": "MFX-SYNC-001",
+      "model": "qwen2.5-coder-14b-instruct-mlx",
+      "cached_at": "2026-12-10 17:19:22",
+      "raw_verdict": {
+        "verdict": "FALSIFIED_DISPROVEN",
+        "final_severity": "NONE",
+        "confidence": "HIGH",
+        "fp_rule_applied": "FP-04",
+        "disproof_or_proof_summary": "The `CriticalSectionGuard` is scoped strictly to variable updates, preventing any blocking calls that could lead to an Interrupt WDT panic. This matches the safe behavior described in FP-04.",
+        "counter_evidence_lines": [
+          "src/control/MidiHandler.h:L0163-L0163"
+        ],
+        "final_fix": "NONE"
+      }
+    },
+    "de32f20b784ca7fa92e5764f": {
+      "file": "src/core/SystemActions.h",
+      "symbol": "turnScreenOff",
+      "rule_id": "MFX-PWR-001",
+      "model": "qwen2.5-coder-14b-instruct-mlx",
+      "cached_at": "2026-12-10 17:20:47",
+      "raw_verdict": {
+        "verdict": "SURVIVED_CONFIRMED",
+        "final_severity": "P2-Risk",
+        "confidence": "HIGH",
+        "fp_rule_applied": "FP-01",
+        "disproof_or_proof_summary": "The code correctly toggles GPIO 15 (PWR_EN) LOW in turnScreenOff(). According to FP-01, this is intentional behavior to cut power to the LCD and battery when the device is in battery mode. However, it does not toggle GPIO 38 (ESP_LCD_BLK) to blank the backlight on USB VBUS, which is a risk as per the candidate claim.",
+        "counter_evidence_lines": [
+          "src/core/SystemActions.h:L0243"
+        ],
+        "final_fix": "NONE"
+      }
+    },
+    "75730609992d316418ed8c17": {
+      "file": "src/dsp/LUTManager.h",
+      "symbol": "allocateAll",
+      "rule_id": "MFX-ALLOC-001",
+      "model": "qwen2.5-coder-14b-instruct-mlx",
+      "cached_at": "2026-12-10 17:21:38",
+      "raw_verdict": {
+        "verdict": "SURVIVED_CONFIRMED",
+        "final_severity": "P0-Crash",
+        "confidence": "HIGH",
+        "fp_rule_applied": "NONE",
+        "disproof_or_proof_summary": "The actual C++ source of src/dsp/LUTManager.h contains zero nullptr checks on ['hannLUT', 'lfoLUT', 'synthLUT', 'pitchSincLUT', 'apf1Buffer'] before dereference, causing StoreProhibited panic on OOM.",
+        "counter_evidence_lines": [
+          "src/dsp/LUTManager.h:L0026-L0037"
+        ],
+        "final_fix": "NONE"
+      }
+    },
+    "f4f0d906e036d301ae533d21": {
+      "file": "src/control/MidiHandler.h",
+      "symbol": "channelMessageCallback",
+      "rule_id": "MFX-SYNC-001",
+      "model": "qwen2.5-coder-14b-instruct-mlx",
+      "cached_at": "2026-12-10 17:36:07",
+      "raw_verdict": {
+        "verdict": "FALSIFIED_DISPROVEN",
+        "final_severity": "NONE",
+        "confidence": "HIGH",
+        "fp_rule_applied": "FP-04",
+        "disproof_or_proof_summary": "The `CriticalSectionGuard` is used to protect variable updates, not blocking calls. The blocking call `setSampleRate` is not inside the `CriticalSectionGuard` scope, preventing potential deadlocks.",
+        "counter_evidence_lines": [
+          "src/control/MidiHandler.h:L0103-L0104"
         ],
         "final_fix": "NONE"
       }
     }
   },
   "stats": {
-    "mode_a_hits": 672,
-    "mode_b_hits": 32
+    "mode_a_hits": 816,
+    "mode_b_hits": 36
   }
 }
